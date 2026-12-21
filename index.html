@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>數值方法作業 · gaussj 反矩陣與 rk4 隆格-庫塔法</title>
+<title>方柏崴 414210780 · gaussj 反矩陣與 rk4 隆格-庫塔法</title>
 <meta name="claude:search" content="個人網站，兩道數值方法題目：第一題用 Fortran 的 Gauss-Jordan（gaussj）求 4x4 矩陣的反矩陣並驗算；第二題用經典四階隆格-庫塔法（RK4）求解二、三、四階常微分方程，含降階、逐步過程、收斂與多重驗算。繁體中文數學筆記風格。">
 <style>
 :root{--bg:#faf8f4;--card:#fff;--ink:#1d2330;--mute:#5f6878;--line:#e3ded3;--acc:#c2410c;--acc2:#1d4ed8;--ok:#15803d;--okbg:#e7f5ec;--code:#f3efe6}
@@ -32,6 +32,14 @@ p{margin:0 0 12px}
 .nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--line);padding-bottom:2px}
 .nav a:hover{border-color:var(--acc)}
 </style>
+<style>
+.idbar{background:var(--ink);color:var(--bg);margin:0 -20px;padding:10px 20px;font-size:1rem;letter-spacing:.06em;text-align:center}
+.idbar b{font-weight:700}
+figure.shot{margin:16px 0 0;text-align:center}
+figure.shot img{max-width:min(100%,520px);height:auto;border:1px solid var(--line);border-radius:12px}
+figure.shot figcaption{color:var(--mute);font-size:.88rem;margin-top:8px}
+</style>
+<div class="idbar">學號：<b>414210780</b>　　姓名：<b>方柏崴</b></div>
 <header class="hero">
   <span class="tag">個人網站 · 數值方法筆記</span>
   <h1>數值方法作業：<br><em>Gauss-Jordan</em> 與 <em>隆格-庫塔</em></h1>
@@ -376,6 +384,13 @@ end program main
     <p class="meta" style="margin:10px 0 0">精確答案：x = [0.125, 0.6875, 0.46875, 0.84375]，A⁻¹ 的第一列 = [−0.25, 0.375, −0.125, 0]。畫面上像 −0.124999985 這樣的數字，是單精度 REAL（約 7 位有效數字）的捨入誤差，不是演算法錯誤。</p>
   </div>
 
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>Q&amp;A</small>與 AI 的問答過程</h2>
+  <div class="card">
+    <p>把 <span class="mono">gaussj.f</span> 上傳給 AI，請它寫 Fortran 程式用 gaussj 求 4×4 矩陣的反矩陣並驗算。AI 寫出 <span class="mono">main.f90</span>、實際編譯執行，並回覆程式做了什麼與執行結果。</p>
+    <figure class="shot"><a href="images/q1-gaussj-ai-chat.jpg" target="_blank" rel="noopener"><img src="images/q1-gaussj-ai-chat.jpg" alt="與 AI 的問答截圖：上傳 gaussj.f，AI 寫出 main.f90 求 4×4 反矩陣並驗算，列出 Solution x、Inverse of A 與殘差" loading="lazy"></a>
+    <figcaption>圖：第一題與 AI 的問答截圖（點圖可放大）</figcaption></figure>
+  </div>
+
 <div class="big"><span>第二題</span><h2>隆格-庫塔法求解二、三、四階常微分方程</h2></div>
 
 <style>
@@ -675,6 +690,12 @@ Problem 4  (order 4)
    2.700    0.948228    0.948066   0.162E-03
    3.000    0.985042    0.986089   0.105E-02</div>
     <p class="meta" style="margin:10px 0 0">資料夾裡只放這一個 .f 檔時，可以用 <span class="mono">gfortran *.f -o rk4</span> 編譯。這裡每步 h = T/10 取得較大，所以誤差主要是 RK4 的截斷誤差（約 1e-4～1e-2）；上面「步長減半」的實驗把 h 縮小後，誤差就降到 1e-8～1e-10。</p>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <h4 style="color:var(--acc);margin-bottom:6px">與 AI 的問答過程</h4>
+    <p>把 <span class="mono">rk4.f</span> 上傳給 AI，請它用隆格-庫塔法求解二、三、四階常微分方程並驗算。AI 自行出題、寫出 <span class="mono">main.f</span>、實際編譯執行，並回覆題目、驗算方式與收斂階數。</p>
+    <figure class="shot"><a href="images/q2-rk4-ai-chat.jpg" target="_blank" rel="noopener"><img src="images/q2-rk4-ai-chat.jpg" alt="與 AI 的問答截圖：上傳 rk4.f，AI 自行出二、三、四階題目，寫出 main.f，並列出步長減半的收斂階數表" loading="lazy"></a>
+    <figcaption>圖：第二題與 AI 的問答截圖（點圖可放大）</figcaption></figure>
   </div>
 </section>
 
