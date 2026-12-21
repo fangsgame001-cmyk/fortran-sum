@@ -3,7 +3,7 @@
 方柏崴 414210780 — 目標達成評分制作業
 
 - `sum.f90`：Fortran 程式，計算 1 加到 N（含逐行註解）
-- `index.html`：作業成果網頁（GitHub Pages）
+- `index.html`：個人網站（GitHub Pages）：隆格-庫塔法求解二、三、四階常微分方程與驗算
 - `grader.html`：任務達成評分系統
 
 ## 上傳截圖

@@ -3,243 +3,365 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>方柏崴 414210780 100分</title>
+<title>隆格-庫塔法 · 二三四階常微分方程求解與驗算</title>
+<meta name="claude:search" content="個人網站，完整呈現用經典四階隆格-庫塔法（RK4）求解二階、三階、四階（含非線性）常微分方程的過程與答案：降階、第一步 k1~k4 詳解、逐步結果表、步長滑桿，以及解析解、收斂階數、Richardson 外推、方程殘差與 SciPy DOP853 的驗算。繁體中文數學筆記風格。">
 <style>
-  :root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--mute:#5f646b;--line:#dedbd4;--ok:#1a7f4b;--okbg:#e6f4ec;--acc:#c2410c;--code:#f3f1ec}
-  @media (prefers-color-scheme:dark){:root{--bg:#17181a;--card:#212326;--ink:#e8e6e1;--mute:#a0a4aa;--line:#34373b;--ok:#4cc38a;--okbg:#16301f;--acc:#fb923c;--code:#1a1b1d}}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.7 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
-  .wrap{max-width:860px;margin:0 auto;padding:28px 16px 64px}
-  header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-  header h1{margin:0;font-size:24px}
-  header .meta{color:var(--mute);margin-top:4px}
-  .score{font-size:40px;font-weight:800;color:var(--acc);line-height:1}
-  .score small{font-size:16px;color:var(--mute);font-weight:500}
-  nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
-  nav a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px}
-  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:20px}
-  section h2{margin:0 0 12px;font-size:19px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-  .badge{font-size:14px;padding:3px 10px;border-radius:999px;background:var(--okbg);color:var(--ok);white-space:nowrap;font-weight:600}
-  h3{font-size:15px;margin:18px 0 6px;color:var(--acc)}
-  .q{border-left:4px solid var(--acc);padding:8px 12px;background:var(--code);border-radius:0 8px 8px 0}
-  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:6px 0}
-  table{width:100%;border-collapse:collapse;font-size:14.5px}
-  td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
-  .ok{color:var(--ok);font-weight:600}
-  .cmd{border:1px dashed var(--acc);border-radius:8px;padding:10px 12px;font-size:15px}
-  .sig{color:var(--acc);font-weight:600;margin-left:4px;white-space:nowrap}
-  .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:8px}
-  .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--code)}
-  .shots img{width:100%;display:block}
-  .shotwrap{display:none}
-  a{color:var(--acc)}
-  footer{color:var(--mute);font-size:13px;text-align:center}
+:root{--bg:#faf8f4;--card:#fff;--ink:#1d2330;--mute:#5f6878;--line:#e3ded3;--acc:#c2410c;--acc2:#1d4ed8;--ok:#15803d;--okbg:#e7f5ec;--code:#f3efe6}
+@media (prefers-color-scheme:dark){:root{--bg:#14161b;--card:#1c1f26;--ink:#ecebe6;--mute:#9aa1ae;--line:#2d313a;--acc:#fb923c;--acc2:#7aa2ff;--ok:#4ade80;--okbg:#14301f;--code:#242832}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:0 20px 80px}
+h1,h2,h3,h4{line-height:1.3;margin:0}
+h2{font-size:1.5rem;margin:56px 0 14px}
+h2 small{display:block;font-size:.8rem;color:var(--acc);letter-spacing:.14em;font-weight:600;margin-bottom:4px}
+p{margin:0 0 12px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<main>
 
-<header>
-  <div>
-    <h1>目標達成評分制 作業成果</h1>
-    <div class="meta">姓名：方柏崴　｜　學號：414210780</div>
-  </div>
-  <div class="score">100<small> / 100 分</small></div>
+<style>
+.hero{padding:72px 0 28px;border-bottom:1px solid var(--line)}
+.tag{display:inline-block;font-size:.78rem;letter-spacing:.14em;color:var(--acc);border:1px solid var(--acc);border-radius:99px;padding:2px 12px;margin-bottom:18px}
+.hero h1{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:.02em}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p{max-width:660px;color:var(--mute);margin-top:16px;font-size:1.05rem}
+.nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:.92rem}
+.nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--line);padding-bottom:2px}
+.nav a:hover{border-color:var(--acc)}
+</style>
+<header class="hero">
+  <span class="tag">個人網站 · 數值方法筆記</span>
+  <h1>隆格-庫塔法求解<br><em>二、三、四階</em>常微分方程</h1>
+  <p>四道自行設計的題目（含兩道非線性），每題都有降階、第一步 k₁～k₄ 的算法、逐步結果、收斂實驗與多重驗算。所有數字都在你的瀏覽器中即時計算。</p>
+  <nav class="nav"><a href="#flow">解題流程</a><a href="#lab">題目與過程</a><a href="#answers">答案總表</a><a href="#verify">驗算說明</a><a href="#code">程式碼</a></nav>
 </header>
 
-<nav>
-  <a href="#q1">一、Fortran 程式</a><a href="#q2">二、隨機驗證</a><a href="#q3">三、Git 版本控制</a>
-  <a href="#q4">四、GitHub</a><a href="#q5">五、評分系統</a><a href="#total">評分總表</a>
-</nav>
-
-<!-- 一 -->
-<section id="q1">
-  <h2>一、Fortran 1 加到 N 程式 <span class="badge">20 / 20 達標</span></h2>
-  <div class="q">指揮 AI 輸出一個能做 1 加到 N 的 Fortran 程式並完成編譯，確認可以成功執行計算並輸出結果。（20 分）</div>
-  <h3>給 AI 的指令</h3>
-  <div class="cmd">製作一個能做 1 加到 N 的 Fortran 程式並完成編譯，確認可以執行計算並輸出結果。<span class="sig">（414210780 方柏崴）</span></div>
-  <h3>答題過程</h3>
-  <p>指揮 AI 安裝 GNU Fortran 編譯器（gfortran 13.3.0），撰寫 <code>sum.f90</code>：讀入 N，檢查 N 為正整數，用 do 迴圈從 1 累加到 N 後輸出。變數使用 64 位元整數，避免大數溢位。</p>
-<pre>program sum_1_to_n
-  implicit none
-  integer(kind=8) :: n, i, total
-
-  write(*, '(A)', advance='no') 'Enter N: '
-  read(*, *) n
-
-  if (n &lt; 1) then
-    write(*, '(A)') 'Error: N must be a positive integer.'
-    stop 1
-  end if
-
-  total = 0
-  do i = 1, n
-    total = total + i
-  end do
-
-  write(*, '(A, I0, A, I0)') 'Sum of 1 to ', n, ' = ', total
-end program sum_1_to_n</pre>
-  <h3>編譯與執行結果</h3>
-<pre>$ gfortran -Wall -o sum sum.f90
-== 編譯成功 ==（無任何警告）
-$ echo 100 | ./sum
-Enter N: Sum of 1 to 100 = 5050</pre>
-  <h3>答案</h3>
-  <p>編譯成功，N = 100 時輸出 <b>5050</b>，與公式 N(N+1)/2 = 5050 相符。</p>
-  <div class="shotwrap" data-q="q1"><h3>截圖</h3><div class="shots"></div></div>
+<style>
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.eq{background:var(--code);border-radius:10px;padding:12px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;overflow-x:auto;white-space:pre;line-height:1.8}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:20px}
+.steps .card{position:relative;padding-top:34px}
+.steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:-12px;left:16px;background:var(--acc);color:#fff;width:28px;height:28px;border-radius:50%;text-align:center;line-height:28px;font-weight:700}
+.steps h3{font-size:1rem;margin-bottom:4px}
+.steps p{font-size:.9rem;color:var(--mute);margin:0}
+</style>
+<section id="flow">
+  <h2><small>WORKFLOW</small>解題流程</h2>
+  <div class="steps">
+    <div class="card"><h3>出題</h3><p>先指定精確解 y(t)，代入方程式左邊算出強迫項 f(t)，再取初值。這樣每題都有標準答案。</p></div>
+    <div class="card"><h3>降階</h3><p>令 u = [y, y′, …]，把 m 階方程變成一階系統 u′ = F(t, u)。</p></div>
+    <div class="card"><h3>RK4 推進</h3><p>每步算 k₁～k₄ 再加權平均，從 t=0 走到 t=T。</p></div>
+    <div class="card"><h3>驗算</h3><p>比對精確解、收斂階數、Richardson 外推、方程殘差，以及 SciPy DOP853。</p></div>
+  </div>
+  <div class="two">
+    <div class="card"><h3>降階</h3>
+      <p style="margin-top:8px">m 階方程式 y<sup>(m)</sup> = f(t, y, y′, …, y<sup>(m−1)</sup>)，令 u₁=y，u₂=y′，…，u<sub>m</sub>=y<sup>(m−1)</sup>。</p>
+      <div class="eq">uᵢ′ = uᵢ₊₁   (i = 1 … m−1)
+uₘ′ = f(t, u₁, …, uₘ)</div></div>
+    <div class="card"><h3>經典四階隆格-庫塔</h3>
+      <p style="margin-top:8px">局部截斷誤差 O(h⁵)，整體誤差 O(h⁴)。</p>
+      <div class="eq">k₁ = F(t, u)
+k₂ = F(t+h/2, u+h·k₁/2)
+k₃ = F(t+h/2, u+h·k₂/2)
+k₄ = F(t+h,   u+h·k₃)
+u ← u + h/6·(k₁+2k₂+2k₃+k₄)</div></div>
+  </div>
 </section>
 
-<!-- 二 -->
-<section id="q2">
-  <h2>二、三次隨機驗證 <span class="badge">20 / 20 達標</span></h2>
-  <div class="q">指揮 AI 執行該程式進行三次隨機的驗證，以確定該程式功能的正確性。（20 分）</div>
-  <h3>給 AI 的指令</h3>
-  <div class="cmd">使用這個程式進行三次隨機的驗證，要確認程式的正確性。<span class="sig">（414210780 方柏崴）</span></div>
-  <h3>答題過程</h3>
-  <p>指揮 AI 用 <code>shuf</code> 在 1～1,000,000 之間隨機抽出三個 N，輸入程式執行，並將輸出與公式 N(N+1)/2 自動比對。</p>
-<pre>for k in 1 2 3; do
-  n=$(shuf -i 1-1000000 -n 1)
-  got=$(echo $n | ./sum | awk -F'= ' '{print $2}')
-  exp=$(( n*(n+1)/2 ))
-  [ "$got" = "$exp" ] &amp;&amp; echo PASS || echo FAIL
-done</pre>
-  <h3>答案</h3>
-  <table>
-    <tr><th>次數</th><th>隨機 N</th><th>程式輸出</th><th>公式 N(N+1)/2</th><th>結果</th></tr>
-    <tr><td>1</td><td>264118</td><td>34879291021</td><td>34879291021</td><td class="ok">✅ PASS</td></tr>
-    <tr><td>2</td><td>562408</td><td>158151660436</td><td>158151660436</td><td class="ok">✅ PASS</td></tr>
-    <tr><td>3</td><td>700985</td><td>245690335605</td><td>245690335605</td><td class="ok">✅ PASS</td></tr>
-  </table>
-  <p>三次全部通過。結果都超過 32 位元整數上限（約 21 億），證明 64 位元設計可正確處理大數。</p>
-  <div class="shotwrap" data-q="q2"><h3>截圖</h3><div class="shots"></div></div>
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{font:inherit;font-size:.92rem;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:6px 16px}
+.tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ode{font-size:1.3rem;margin:6px 0 4px}
+.meta{color:var(--mute);font-size:.92rem}
+.sec{margin-top:22px}
+.sec h4{font-size:.98rem;margin-bottom:8px;color:var(--acc)}
+.ctrl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0}
+.ctrl input[type=range]{flex:1;min-width:180px;accent-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--code);border-radius:10px;padding:10px 14px}
+.stat b{display:block;font-size:.76rem;color:var(--mute);font-weight:600;letter-spacing:.06em}
+.stat span{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1rem;word-break:break-all}
+svg text{fill:var(--mute);font-size:11px;font-family:system-ui,sans-serif}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.charts{grid-template-columns:1fr}}
+.charts h4{margin:0 0 4px;font-size:.95rem;color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);font-family:ui-monospace,Menlo,Consolas,monospace}
+th{font-family:inherit;color:var(--mute);font-weight:600;font-size:.8rem}
+.tw{overflow-x:auto}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.badge{font-size:.85rem;background:var(--okbg);color:var(--ok);border-radius:8px;padding:4px 12px}
+.badge.bad{background:#fde8e8;color:#b91c1c}
+.answer{margin-top:22px;border:2px solid var(--acc);border-radius:12px;padding:14px 18px;background:var(--card)}
+.answer b{color:var(--acc)}
+.answer .mono{word-break:break-all}
+</style>
+<section id="lab">
+  <h2><small>LAB</small>題目與求解過程</h2>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="card">
+    <div id="title" class="meta"></div>
+    <div id="ode" class="ode"></div>
+    <div id="design" class="meta"></div>
+
+    <div class="sec"><h4>① 降階成一階系統</h4><div class="eq" id="sys"></div></div>
+
+    <div class="sec"><h4>② 設定步數 n</h4>
+      <div class="ctrl">
+        <label for="nslider">RK4 步數 n：<b id="nval" class="mono"></b>（h = <span id="hval" class="mono"></span>）</label>
+        <input type="range" id="nslider" min="4" max="120" step="1" value="10">
+      </div>
+    </div>
+
+    <div class="sec"><h4>③ 第一步詳解（t = 0 → h）</h4><div class="tw"><table id="first"></table></div></div>
+
+    <div class="sec"><h4>④ 逐步結果（取 11 個點）</h4><div class="tw"><table id="steps"></table></div></div>
+
+    <div class="sec"><div class="charts">
+      <div><h4>解 y(t)：精確（線）與 RK4（點）</h4><svg id="sol" viewBox="0 0 460 280" width="100%" role="img" aria-label="解曲線"></svg></div>
+      <div><h4>收斂圖：log₁₀ 誤差 對 log₁₀ h</h4><svg id="conv" viewBox="0 0 460 280" width="100%" role="img" aria-label="收斂圖"></svg></div>
+    </div></div>
+
+    <div class="sec"><h4>⑤ 步長減半實驗</h4><div class="tw"><table id="tbl"></table></div>
+      <div class="badges" id="badges"></div></div>
+
+    <div class="answer" id="answer"></div>
+  </div>
 </section>
 
-<!-- 三 -->
-<section id="q3">
-  <h2>三、Git 版本控制與逐行註解 <span class="badge">20 / 20 達標</span></h2>
-  <div class="q">針對所開發的程式進行 Git 版本控制，將原版認錄（commit），之後指揮 AI 針對原程式碼進行逐行註解並編譯驗證成功後，再次認錄為新版。（20 分）</div>
-  <h3>給 AI 的指令</h3>
-  <div class="cmd">針對所開發的程式進行 Git 版本控制，將原版本認錄（commit），之後指示 AI 針對原程式碼進行逐行註解並編譯驗證成功後，再次認錄為新版本。<span class="sig">（414210780 方柏崴）</span></div>
-  <h3>答題過程</h3>
-<pre>$ git init -b main
-$ git add sum.f90 .gitignore
-$ git commit -m "v1: 原版 Fortran 程式，計算 1 加到 N"
-
-（指揮 AI 為每一行加上中文註解）
-
-$ gfortran -Wall -o sum sum.f90      → 編譯成功
-$ echo 100 | ./sum                   → 5050（正確）
-$ echo 264118 | ./sum                → 34879291021（正確）
-$ git commit -am "v2: 新增逐行中文註解，編譯驗證成功"</pre>
-  <h3>逐行註解版程式（v2）</h3>
-<pre>program sum_1_to_n                     ! 宣告主程式，名稱為 sum_1_to_n
-  implicit none                        ! 關閉隱式型別宣告，所有變數都必須明確宣告
-  integer(kind=8) :: n, i, total       ! 宣告 64 位元整數：n 為上限、i 為迴圈計數器、total 為累加總和
-
-  write(*, '(A)', advance='no') 'Enter N: '   ! 輸出提示文字，游標停在同一行等待輸入
-  read(*, *) n                         ! 從標準輸入讀取使用者輸入的 N
-
-  if (n &lt; 1) then                      ! 檢查 N 是否小於 1（不合法的輸入）
-    write(*, '(A)') 'Error: N must be a positive integer.'  ! 輸出錯誤訊息
-    stop 1                             ! 以錯誤碼 1 結束程式
-  end if                               ! 結束 if 判斷區塊
-
-  total = 0                            ! 將累加總和初始化為 0
-  do i = 1, n                          ! 迴圈：i 從 1 跑到 n
-    total = total + i                  ! 將目前的 i 加到總和中
-  end do                               ! 結束 do 迴圈
-
-  write(*, '(A, I0, A, I0)') 'Sum of 1 to ', n, ' = ', total  ! 輸出結果，I0 表示以最小寬度輸出整數
-end program sum_1_to_n                 ! 結束主程式</pre>
-  <h3>答案</h3>
-<pre>$ git log --oneline
-1ca2a0e v2: 新增逐行中文註解，編譯驗證成功
-7ec7e6a v1: 原版 Fortran 程式，計算 1 加到 N</pre>
-  <div class="shotwrap" data-q="q3"><h3>截圖</h3><div class="shots"></div></div>
+<style>
+.vlist{padding-left:20px;margin:0}
+.vlist li{margin-bottom:8px}
+</style>
+<section id="answers">
+  <h2><small>ANSWERS</small>答案總表</h2>
+  <div class="card"><div class="tw"><table id="sum"></table></div>
+  <p class="meta" style="margin:10px 0 0">RK4 使用每題步長減半實驗中最細的網格（n = 16 × 基準步數）。DOP853 是我在 Python 中用 SciPy（rtol=atol=1e-13）預先算好的獨立參考值。</p></div>
 </section>
 
-<!-- 四 -->
-<section id="q4">
-  <h2>四、上傳 GitHub 雲端儲存 <span class="badge">20 / 20 達標</span></h2>
-  <div class="q">將本地端已經進行版本控制的程式碼，傳送到 GitHub 做雲端儲存。（20 分）</div>
-  <h3>給 AI 的指令</h3>
-  <div class="cmd">將本地端已經進行版本控制的程式碼，傳送到 GitHub 做雲端儲存。<span class="sig">（414210780 方柏崴）</span></div>
-  <h3>答題過程</h3>
-  <p>在 GitHub 建立 repo <code>fortran-sum</code>，授權 Claude GitHub App 寫入權限後，指揮 AI 推送本地版本庫，再從雲端重新抓取比對。</p>
-<pre>$ git remote add origin https://github.com/fangsgame001-cmyk/fortran-sum.git
-$ git push -u origin main
-To https://github.com/fangsgame001-cmyk/fortran-sum.git
- * [new branch]      main -> main
-
-$ git log --oneline origin/main      （雲端驗證）
-1ca2a0e v2: 新增逐行中文註解，編譯驗證成功
-7ec7e6a v1: 原版 Fortran 程式，計算 1 加到 N</pre>
-  <h3>答案</h3>
-  <p>GitHub repo：<a href="https://github.com/fangsgame001-cmyk/fortran-sum">https://github.com/fangsgame001-cmyk/fortran-sum</a><br>
-  雲端 v1、v2 兩筆 commit 與本地完全一致。</p>
-  <div class="shotwrap" data-q="q4"><h3>截圖</h3><div class="shots"></div></div>
+<section id="verify">
+  <h2><small>VERIFICATION</small>驗算說明</h2>
+  <div class="card">
+    <ol class="vlist">
+      <li><b>與解析解比較</b>：先指定精確解再反推方程式與初值，所以能算出所有分量 (y, y′, …) 的最大誤差。</li>
+      <li><b>收斂階數</b>：步長減半，RK4 誤差應縮小約 16 倍，p = log₂(e<sub>h</sub>/e<sub>h/2</sub>) 應接近 4。</li>
+      <li><b>Richardson 外推</b>：用 n 步與 2n 步結果之差除以 15，估計的是 2n 步解的誤差，與該解的真實誤差比值應接近 1。</li>
+      <li><b>方程殘差</b>：把數值解代入 F，與精確解代入 F 的結果比較。</li>
+      <li><b>獨立求解器</b>：與 SciPy 的 DOP853（八階 Dormand–Prince，容許誤差 1e-13）比較。</li>
+    </ol>
+  </div>
 </section>
 
-<!-- 五 -->
-<section id="q5">
-  <h2>五、任務達成評分系統 <span class="badge">20 / 20 達標</span></h2>
-  <div class="q">要求 AI 做一個任務達成評分系統，允許輸入前四題的結果，達標就給分。（20 分）</div>
-  <h3>給 AI 的指令</h3>
-  <div class="cmd">要求 AI 做一個任務達成評分系統，允許輸入前四題的結果。<span class="sig">（414210780 方柏崴）</span></div>
-  <h3>答題過程</h3>
-  <p>指揮 AI 製作網頁版評分系統，可輸入前四題結果，依下列標準自動判斷，達標給 20 分、未達標 0 分並列出原因。系統已用正確與錯誤資料測試，判斷皆正確。</p>
-  <table>
-    <tr><th>題目</th><th>達標條件</th></tr>
-    <tr><td>一</td><td>確認編譯成功，且輸出 = N(N+1)/2</td></tr>
-    <tr><td>二</td><td>三組 N 互不相同，三組輸出皆 = N(N+1)/2</td></tr>
-    <tr><td>三</td><td>git log 至少 2 筆 commit，且註解版編譯驗證成功</td></tr>
-    <tr><td>四</td><td>GitHub 網址有效，雲端 commit 與本地一致</td></tr>
-  </table>
-  <h3>答案</h3>
-  <p>評分系統：<a href="grader.html">開啟任務達成評分系統</a>（按「載入本次作答結果」即可重現評分）<br>
-  輸入前四題實際結果後，系統評定 <b>80 / 80</b>，四題全部達標。</p>
-  <div class="shotwrap" data-q="q5"><h3>截圖</h3><div class="shots"></div></div>
+<style>
+pre.code{background:var(--code);border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:.85rem;line-height:1.65;margin:0}
+</style>
+<section id="code">
+  <h2><small>CODE</small>核心程式碼</h2>
+  <pre class="code mono">def rk4(F, t0, u0, T, n):
+    h = (T - t0) / n
+    t, u = t0, np.array(u0, float)
+    for _ in range(n):
+        k1 = F(t, u)
+        k2 = F(t + h/2, u + h/2*k1)
+        k3 = F(t + h/2, u + h/2*k2)
+        k4 = F(t + h,   u + h*k3)
+        u = u + h/6*(k1 + 2*k2 + 2*k3 + k4)
+        t += h
+    return u
+
+# 題4 (四階非線性):  y'''' + y*y'' + y = f(t)
+F = lambda t,u: np.array([u[1], u[2], u[3], f(t) - u[0]*u[2] - u[0]])</pre>
 </section>
 
-<!-- 總表 -->
-<section id="total">
-  <h2>AI 評分結果總表</h2>
-  <table>
-    <tr><th>題目</th><th>結果</th><th>得分</th></tr>
-    <tr><td>一、Fortran 1 加到 N 程式</td><td class="ok">✅ 達標</td><td>20</td></tr>
-    <tr><td>二、三次隨機驗證</td><td class="ok">✅ 達標</td><td>20</td></tr>
-    <tr><td>三、Git 版本控制與逐行註解</td><td class="ok">✅ 達標</td><td>20</td></tr>
-    <tr><td>四、上傳 GitHub 雲端儲存</td><td class="ok">✅ 達標</td><td>20</td></tr>
-    <tr><td>五、任務達成評分系統</td><td class="ok">✅ 達標</td><td>20</td></tr>
-    <tr><th>總分</th><th></th><th>100 / 100</th></tr>
-  </table>
-  <div class="shotwrap" data-q="total"><h3>截圖</h3><div class="shots"></div></div>
-</section>
-
-<footer>方柏崴　414210780　｜　原始碼：<a href="https://github.com/fangsgame001-cmyk/fortran-sum">fangsgame001-cmyk/fortran-sum</a></footer>
-</div>
+<footer style="margin-top:56px;color:var(--mute);font-size:.85rem;border-top:1px solid var(--line);padding-top:16px">
+  RK4 的所有數字都在你的瀏覽器中即時計算；只有 DOP853 參考值是預先算好的。
+</footer>
+</main>
 
 <script>
-/* 自動顯示 screenshots/<題號>/ 資料夾裡的圖片：只要把截圖上傳到對應資料夾，不用改這個網頁 */
+const f_q1=t=>(4*t + 2*Math.exp(t)*Math.cos(2*t) - 1)*Math.exp(-t);
+const f_q2=t=>(t*Math.exp(2*t) - (t*Math.exp(t) + Math.cos(t))*(-Math.exp(t) + Math.sqrt(2)*Math.sin(t + (1/4)*Math.PI)) + (2*Math.sin(t) + 3*Math.cos(t))*Math.exp(t))*Math.exp(-2*t);
+const f_q3=t=>0;
+const f_q4=t=>(-(Math.exp(t) + Math.sin(2*t))*(3*Math.sin(2*t) + 4*Math.cos(2*t)) + 6*(-Math.sin(2*t) + 4*Math.cos(2*t))*Math.exp(t) + Math.exp(2*t))*Math.exp(-2*t);
+const P=[{id:'q1',tab:'二階 · 強迫阻尼振盪',order:2,T:3,nmin:4,nmax:80,ndef:8,base:15,
+ ode:'y″ + y′ + 4y = f(t)',ic:'y(0)=0，y′(0)=3，t∈[0,3]',
+ sys:`u₁ = y，u₂ = y′
+u₁′ = u₂
+u₂′ = f(t) − u₂ − 4u₁`,
+ yTxt:'t·e^(−t) + sin(2·t)',fTxt:'(4·t + 2·exp(t)·cos(2·t) - 1)·e^(−t)',
+ f:f_q1,
+ F:(t,u)=>[u[1],f_q1(t)-u[1]-4*u[0]],
+ u0:[0.0, 3.0],
+ ex:t=>[t*Math.exp(-t) + Math.sin(2*t),-t*Math.exp(-t) + 2*Math.cos(2*t) + Math.exp(-t)],
+ dop:[-0.13005429309535907, 1.8207664365650347]},
+{id:'q2',tab:'三階 · 非線性',order:3,T:3,nmin:4,nmax:80,ndef:8,base:15,
+ ode:'y‴ + y·y′ + 2y″ + y = f(t)',ic:'y(0)=1，y′(0)=0，y″(0)=0，t∈[0,3]',
+ sys:`u₁ = y，u₂ = y′，u₃ = y″
+u₁′ = u₂，u₂′ = u₃
+u₃′ = f(t) − u₁u₂ − 2u₃ − u₁`,
+ yTxt:'t + e^(−t)·cos(t)',fTxt:'',
+ f:f_q2,
+ F:(t,u)=>[u[1],u[2],f_q2(t)-u[0]*u[1]-2*u[2]-u[0]],
+ u0:[1.0, 0.0, 0.0],
+ ex:t=>[t + Math.exp(-t)*Math.cos(t),1 - Math.exp(-t)*Math.sin(t) - Math.exp(-t)*Math.cos(t),2*Math.exp(-t)*Math.sin(t)],
+ dop:[2.9507111758880815, 1.0422628726225465, 0.014051902978735648]},
+{id:'q3',tab:'四階 · 重根齊次',order:4,T:4,nmin:4,nmax:80,ndef:8,base:20,
+ ode:'y<sup>(4)</sup> + 4y‴ + 6y″ + 4y′ + y = 0',ic:'y(0)=1，y′(0)=1，y″(0)=-5，y‴(0)=14，t∈[0,4]',
+ sys:`u₁ = y，u₂ = y′，u₃ = y″，u₄ = y‴
+u₁′ = u₂，u₂′ = u₃，u₃′ = u₄
+u₄′ = −4u₄ − 6u₃ − 4u₂ − u₁`,
+ yTxt:'(t^3/2 - t^2 + 2·t + 1)·e^(−t)',fTxt:'',
+ f:f_q3,
+ F:(t,u)=>[u[1],u[2],u[3],-4*u[3]-6*u[2]-4*u[1]-u[0]],
+ u0:[1.0, 1.0, -5.0, 14.0],
+ ex:t=>[((1/2)*Math.pow(t, 3) - Math.pow(t, 2) + 2*t + 1)*Math.exp(-t),((3/2)*Math.pow(t, 2) - 2*t + 2)*Math.exp(-t) - ((1/2)*Math.pow(t, 3) - Math.pow(t, 2) + 2*t + 1)*Math.exp(-t),((1/2)*Math.pow(t, 3) - 4*Math.pow(t, 2) + 9*t - 5)*Math.exp(-t),(-1/2*Math.pow(t, 3) + (11/2)*Math.pow(t, 2) - 17*t + 14)*Math.exp(-t)],
+ dop:[0.45789097221835307, -0.12820947222113752, -0.018315638888736996, 0.03663127777747303]},
+{id:'q4',tab:'四階 · 非線性強迫',order:4,T:3,nmin:4,nmax:80,ndef:8,base:15,
+ ode:'y<sup>(4)</sup> + y·y″ + y = f(t)',ic:'y(0)=1，y′(0)=2，y″(0)=-4，y‴(0)=-2，t∈[0,3]',
+ sys:`u₁ = y，u₂ = y′，u₃ = y″，u₄ = y‴
+u₁′ = u₂，u₂′ = u₃，u₃′ = u₄
+u₄′ = f(t) − u₁u₃ − u₁`,
+ yTxt:'1 + e^(−t)·sin(2·t)',fTxt:'',
+ f:f_q4,
+ F:(t,u)=>[u[1],u[2],u[3],f_q4(t)-u[0]*u[2]-u[0]],
+ u0:[1.0, 2.0, -4.0, -2.0],
+ ex:t=>[1 + Math.exp(-t)*Math.sin(2*t),-Math.exp(-t)*Math.sin(2*t) + 2*Math.exp(-t)*Math.cos(2*t),-(3*Math.sin(2*t) + 4*Math.cos(2*t))*Math.exp(-t),(11*Math.sin(2*t) - 2*Math.cos(2*t))*Math.exp(-t)],
+ dop:[0.9860887214881655, 0.1095194059244641, -0.14948241928933265, -0.24863219104308215]}];
+
+function rk4(F,t0,u0,T,n){
+  const h=(T-t0)/n; let t=t0,u=u0.slice();
+  for(let i=0;i<n;i++){const s=step(F,t,u,h).u;u=s;t+=h;}
+  return u;
+}
+function step(F,t,u,h){
+  const k1=F(t,u),k2=F(t+h/2,u.map((x,j)=>x+h/2*k1[j])),
+        k3=F(t+h/2,u.map((x,j)=>x+h/2*k2[j])),k4=F(t+h,u.map((x,j)=>x+h*k3[j]));
+  return {k1,k2,k3,k4,u:u.map((x,j)=>x+h/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j]))};
+}
+function rk4traj(F,t0,u0,T,n){
+  const h=(T-t0)/n; let t=t0,u=u0.slice(); const ts=[t],us=[u];
+  for(let i=0;i<n;i++){u=step(F,t,u,h).u;t+=h;ts.push(t);us.push(u);}
+  return {ts,us};
+}
+const maxAbsDiff=(a,b)=>Math.max(...a.map((x,i)=>Math.abs(x-b[i])));
+
+// ---------- 畫圖 ----------
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;parent.appendChild(e);return e;}
+function ticks(lo,hi,n){const span=hi-lo,raw=span/n,pw=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/pw,s=(f<1.5?1:f<3?2:f<7?5:10)*pw,out=[];for(let v=Math.ceil(lo/s)*s;v<=hi+1e-12;v+=s)out.push(+v.toPrecision(10));return out;}
+const fmt=v=>Math.abs(v)>=1000||(Math.abs(v)<0.01&&v!==0)?v.toExponential(1):(+v.toPrecision(3)).toString();
+function frame(svg,xr,yr,xl,yl){
+  svg.innerHTML='';
+  const W=460,H=280,L=50,R=14,Tp=12,B=36,sx=x=>L+(x-xr[0])/(xr[1]-xr[0])*(W-L-R),sy=y=>H-B-(y-yr[0])/(yr[1]-yr[0])*(H-B-Tp);
+  ticks(xr[0],xr[1],6).forEach(v=>{el('line',{x1:sx(v),x2:sx(v),y1:Tp,y2:H-B,stroke:'var(--line)'},svg);el('text',{x:sx(v),y:H-B+14,'text-anchor':'middle'},svg,fmt(v));});
+  ticks(yr[0],yr[1],5).forEach(v=>{el('line',{x1:L,x2:W-R,y1:sy(v),y2:sy(v),stroke:'var(--line)'},svg);el('text',{x:L-6,y:sy(v)+4,'text-anchor':'end'},svg,fmt(v));});
+  el('text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'},svg,xl);
+  el('text',{x:12,y:(Tp+H-B)/2,'text-anchor':'middle',transform:`rotate(-90 12 ${(Tp+H-B)/2})`},svg,yl);
+  return {sx,sy};
+}
+
+// ---------- 渲染 ----------
+let cur=P[0];
+const $=id=>document.getElementById(id);
+const sci=v=>v===0?'0':v.toExponential(2);
+const f6=v=>(Math.abs(v)<1e-4&&v!==0)?v.toExponential(3):v.toFixed(6);
+const vec=a=>'['+a.map(f6).join(', ')+']';
+
+function drawSolution(p,n){
+  const svg=$('sol'),M=300,ts=[],ys=[];
+  for(let i=0;i<=M;i++){const t=p.T*i/M;ts.push(t);ys.push(p.ex(t)[0]);}
+  const num=rk4traj(p.F,0,p.u0,p.T,n),ny=num.us.map(u=>u[0]);
+  const all=ys.concat(ny),lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo)*0.06||1;
+  const {sx,sy}=frame(svg,[0,p.T],[lo-pad,hi+pad],'t','y');
+  el('polyline',{points:ts.map((t,i)=>sx(t)+','+sy(ys[i])).join(' '),fill:'none',stroke:'var(--acc2)','stroke-width':2},svg);
+  el('polyline',{points:num.ts.map((t,i)=>sx(t)+','+sy(ny[i])).join(' '),fill:'none',stroke:'var(--acc)','stroke-width':1,'stroke-dasharray':'3 3'},svg);
+  num.ts.forEach((t,i)=>el('circle',{cx:sx(t),cy:sy(ny[i]),r:n>80?1.6:3,fill:'var(--acc)'},svg));
+}
+function drawConv(rows){
+  const svg=$('conv');
+  const xs=rows.map(r=>Math.log10(r.h)),ys=rows.map(r=>Math.log10(r.err));
+  const xlo=Math.min(...xs)-.1,xhi=Math.max(...xs)+.1,ylo=Math.min(...ys)-.5,yhi=Math.max(...ys)+.5;
+  const {sx,sy}=frame(svg,[xlo,xhi],[ylo,yhi],'log₁₀ h','log₁₀ 誤差');
+  const last=rows.length-1,x0=xs[last],y0=ys[last];
+  el('line',{x1:sx(xlo),y1:sy(y0+4*(xlo-x0)),x2:sx(xhi),y2:sy(y0+4*(xhi-x0)),stroke:'var(--mute)','stroke-dasharray':'5 4'},svg);
+  el('text',{x:sx(xhi)-6,y:sy(y0+4*(xhi-x0))+14,'text-anchor':'end'},svg,'斜率 4 參考線');
+  el('polyline',{points:xs.map((x,i)=>sx(x)+','+sy(ys[i])).join(' '),fill:'none',stroke:'var(--acc)','stroke-width':2},svg);
+  xs.forEach((x,i)=>el('circle',{cx:sx(x),cy:sy(ys[i]),r:4,fill:'var(--acc)'},svg));
+}
+function convRows(p){
+  const tr=p.ex(p.T),rows=[];
+  for(let k=0;k<5;k++){
+    const n=p.base*Math.pow(2,k),u=rk4(p.F,0,p.u0,p.T,n),u2=rk4(p.F,0,p.u0,p.T,2*n);
+    const err=maxAbsDiff(u,tr);
+    rows.push({n,h:p.T/n,u,err,rich:maxAbsDiff(u2,u)/15,ord:k?Math.log2(rows[k-1].err/err):null});
+  }
+  return rows;
+}
+function renderTable(p){
+  const rows=convRows(p),tr=p.ex(p.T);
+  $('tbl').innerHTML='<tr><th>n</th><th>h</th><th>y(T)</th><th>最大誤差</th><th>收斂階 p</th><th>Richardson 估計（2n 步解的誤差）</th></tr>'+
+    rows.map(r=>`<tr><td>${r.n}</td><td>${r.h.toFixed(4)}</td><td>${r.u[0].toFixed(10)}</td><td>${sci(r.err)}</td><td>${r.ord==null?'—':r.ord.toFixed(2)}</td><td>${sci(r.rich)}</td></tr>`).join('');
+  drawConv(rows);
+  const L=rows[4],ord=L.ord,ratio=rows[3].rich/rows[4].err;
+  const res=maxAbsDiff(p.F(p.T,L.u),p.F(p.T,tr)),dd=maxAbsDiff(L.u,p.dop);
+  const B=[
+    [ord>3.7&&ord<4.3,`收斂階 p ≈ ${ord.toFixed(2)}（理論值 4）`],
+    [ratio>0.6&&ratio<1.6,`Richardson 估計 ÷ 實際誤差 ≈ ${ratio.toFixed(2)}（以 n=${rows[4].n} 的解為例）`],
+    [res<1e-3*Math.max(1,Math.abs(L.u[0])),`方程殘差 ${sci(res)}`],
+    [dd<=1.5*L.err+1e-10,`與 SciPy DOP853 最大差 ${sci(dd)}`]];
+  $('badges').innerHTML=B.map(b=>`<span class="badge ${b[0]?'':'bad'}">${b[0]?'✓':'✗'} ${b[1]}</span>`).join('');
+  $('answer').innerHTML=`<b>答案</b>：y(${p.T}) ≈ <span class="mono">${L.u[0].toFixed(10)}</span>（RK4，n=${L.n}）<br>
+    精確值 <span class="mono">${tr[0].toFixed(10)}</span>，最大誤差 <span class="mono">${sci(L.err)}</span>；
+    其餘分量 ${p.order>1?'y′(T)'+(p.order>2?', y″(T)':'')+(p.order>3?', y‴(T)':''):''} = <span class="mono">${vec(L.u.slice(1))}</span>`;
+}
+function renderLive(){
+  const p=cur,n=+$('nslider').value,h=p.T/n;
+  $('nval').textContent=n;$('hval').textContent=h.toFixed(4);
+  // 第一步詳解
+  const s=step(p.F,0,p.u0,h),ex=p.ex(h),names=['y','y′','y″','y‴'];
+  let html='<tr><th></th>'+p.u0.map((_,j)=>`<th>${names[j]}</th>`).join('')+'</tr>';
+  const row=(lab,v)=>`<tr><th style="text-align:left">${lab}</th>${v.map(x=>`<td>${f6(x)}</td>`).join('')}</tr>`;
+  html+=row('u₀ (t=0)',p.u0)+row('k₁',s.k1)+row('k₂',s.k2)+row('k₃',s.k3)+row('k₄',s.k4)+
+        row(`u₁ = u₀ + h/6·(k₁+2k₂+2k₃+k₄)`,s.u)+row(`精確 u(h)，h=${h.toFixed(4)}`,ex)+
+        row('差',s.u.map((x,j)=>x-ex[j]));
+  $('first').innerHTML=html;
+  // 逐步表
+  const tj=rk4traj(p.F,0,p.u0,p.T,n);let rows='';const seen=new Set();
+  for(let j=0;j<=10;j++){const i=Math.round(j*n/10);if(seen.has(i))continue;seen.add(i);
+    const t=tj.ts[i],y=tj.us[i][0],ye=p.ex(t)[0];
+    rows+=`<tr><td>${i}</td><td>${t.toFixed(4)}</td><td>${y.toFixed(8)}</td><td>${ye.toFixed(8)}</td><td>${sci(Math.abs(y-ye))}</td></tr>`;}
+  $('steps').innerHTML='<tr><th>i</th><th>t</th><th>RK4 y</th><th>精確 y</th><th>|誤差|</th></tr>'+rows;
+  drawSolution(p,n);
+}
+function select(id){
+  cur=P.find(p=>p.id===id);
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===id));
+  $('title').textContent=`${cur.order} 階方程式 · 初始條件：${cur.ic}`;
+  $('ode').innerHTML=cur.ode;
+  $('design').innerHTML=`出題用的精確解：y = ${cur.yTxt}`+(cur.fTxt?`；強迫項 f(t) = ${cur.fTxt}`:(cur.f(1)===0?'（齊次，f = 0）':'；f(t) 由精確解代入方程式自動算出'));
+  $('sys').textContent=cur.sys;
+  const s=$('nslider');s.min=cur.nmin;s.max=cur.nmax;s.value=cur.ndef;
+  renderTable(cur);renderLive();
+  try{history.replaceState(null,'','#'+id)}catch(e){}
+}
+// 答案總表
 (function(){
-  const API='https://api.github.com/repos/fangsgame001-cmyk/fortran-sum/contents/screenshots/';
-  const isImg=n=>/\.(png|jpe?g|gif|webp)$/i.test(n);
-  document.querySelectorAll('.shotwrap').forEach(w=>{
-    fetch(API+w.dataset.q+'?ref=main').then(r=>r.ok?r.json():[]).then(files=>{
-      const imgs=(Array.isArray(files)?files:[]).filter(f=>f.type==='file'&&isImg(f.name))
-        .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-      if(!imgs.length) return;
-      const box=w.querySelector('.shots');
-      imgs.forEach(f=>{
-        const src='screenshots/'+w.dataset.q+'/'+encodeURIComponent(f.name);
-        const a=document.createElement('a'); a.href=src; a.target='_blank';
-        const img=document.createElement('img'); img.src=src; img.alt=f.name; img.loading='lazy';
-        a.appendChild(img); box.appendChild(a);
-      });
-      w.style.display='block';
-    }).catch(()=>{});
-  });
+  let h='<tr><th style="text-align:left">題目</th><th>T</th><th>n</th><th>RK4 y(T)</th><th>精確 y(T)</th><th>DOP853 y(T)</th><th>最大誤差</th></tr>';
+  P.forEach(p=>{const n=p.base*16,u=rk4(p.F,0,p.u0,p.T,n),tr=p.ex(p.T);
+    h+=`<tr><td style="text-align:left;font-family:inherit">${p.tab}</td><td>${p.T}</td><td>${n}</td><td>${u[0].toFixed(10)}</td><td>${tr[0].toFixed(10)}</td><td>${p.dop[0].toFixed(10)}</td><td>${sci(maxAbsDiff(u,tr))}</td></tr>`;});
+  $('sum').innerHTML=h;
 })();
+const tabs=$('tabs');
+P.forEach(p=>{const b=document.createElement('button');b.className='tab';b.dataset.id=p.id;b.setAttribute('role','tab');b.textContent=p.tab;b.onclick=()=>select(p.id);tabs.appendChild(b);});
+$('nslider').addEventListener('input',renderLive);
+select(P.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):P[0].id);
 </script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
