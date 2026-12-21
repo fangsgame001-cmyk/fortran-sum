@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>數值方法作業 · gaussj 反矩陣與 rk4 隆格-庫塔（老師的方法）</title>
+<title>數值方法作業 · gaussj 反矩陣與 rk4 隆格-庫塔法</title>
 <meta name="claude:search" content="個人網站，兩道數值方法題目：第一題用 Fortran 的 Gauss-Jordan（gaussj）求 4x4 矩陣的反矩陣並驗算；第二題用經典四階隆格-庫塔法（RK4）求解二、三、四階常微分方程，含降階、逐步過程、收斂與多重驗算。繁體中文數學筆記風格。">
 <style>
 :root{--bg:#faf8f4;--card:#fff;--ink:#1d2330;--mute:#5f6878;--line:#e3ded3;--acc:#c2410c;--acc2:#1d4ed8;--ok:#15803d;--okbg:#e7f5ec;--code:#f3efe6}
@@ -35,7 +35,7 @@ p{margin:0 0 12px}
 <header class="hero">
   <span class="tag">個人網站 · 數值方法筆記</span>
   <h1>數值方法作業：<br><em>Gauss-Jordan</em> 與 <em>隆格-庫塔</em></h1>
-  <p>仿照老師上課的 Numerical Recipes Fortran 77 做法：第一題呼叫 gaussj 求 4×4 矩陣的反矩陣並驗算；第二題用 rk4 / rkdumb 求解二、三、四階常微分方程。過程與答案都在本頁。</p>
+  <p>第一題用 Fortran 77 的 gaussj 求 4×4 矩陣的反矩陣並驗算；第二題用 rk4 / rkdumb 求解二、三、四階常微分方程。過程與答案都在本頁。</p>
   <nav class="nav"><a href="#p1">第一題 · gaussj 反矩陣</a><a href="#flow">第二題 · 隆格-庫塔</a><a href="#lab">題目與過程</a><a href="#answers">答案總表</a></nav>
 </header>
 
@@ -56,7 +56,7 @@ pre.out{background:var(--code);border-radius:12px;padding:14px 18px;overflow-x:a
 
   <h2 style="font-size:1.25rem;margin-top:28px"><small>PROBLEM</small>題目</h2>
   <div class="card">
-    <p>仿照老師上課的做法（Numerical Recipes Fortran 77），呼叫 <span class="mono">gaussj(a,n,np,b,m,mp)</span> 求下列矩陣的反矩陣，並做驗算。</p>
+    <p>用 Fortran 77 寫程式，呼叫 <span class="mono">gaussj(a,n,np,b,m,mp)</span>（Gauss-Jordan 消去法，全主元）求下列矩陣的反矩陣，並做驗算。</p>
     <div class="mats">
       <div><b>A =</b></div>
       <table class="mat"><tr><td>0</td><td>2</td><td>1</td><td>−1</td></tr><tr><td>3</td><td>1</td><td>2</td><td>0</td></tr><tr><td>1</td><td>−1</td><td>4</td><td>2</td></tr><tr><td>2</td><td>0</td><td>−1</td><td>5</td></tr></table>
@@ -64,28 +64,29 @@ pre.out{background:var(--code);border-radius:12px;padding:14px 18px;overflow-x:a
     <p class="meta" style="margin:10px 0 0">特別選 a₁₁ = 0：不挑主元的 Gauss-Jordan 第一步就會除以 0，所以必須做主元選取。</p>
   </div>
 
-  <h2 style="font-size:1.25rem;margin-top:28px"><small>METHOD</small>老師的方法：gaussj（Gauss-Jordan，全主元）</h2>
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>METHOD</small>gaussj：Gauss-Jordan 消去法（全主元）</h2>
   <div class="card">
     <ol class="vlist">
       <li><b>呼叫方式</b>：<span class="mono">call gaussj(a,n,np,b,m,mp)</span>。a 是 n×n 矩陣（宣告大小 np×np），b 是 n×m 的右端項（宣告大小 np×mp）。執行後 <b>a 就地變成 A⁻¹</b>，<b>b 變成解 x</b>，所以要先把 A 複製一份留著驗算。</li>
-      <li><b>全主元</b>：外層迴圈做 n 次。每次在「尚未當過主元」的列、行（用 <span class="mono">ipiv</span> 標記）中，找絕對值最大的元素當主元，記下它的列 <span class="mono">irow</span>、行 <span class="mono">icol</span>。</li>
-      <li><b>換列</b>：若 irow ≠ icol，把 a 與 b 的這兩列對調，讓主元落在對角線，並把 irow、icol 存進 <span class="mono">indxr(i)</span>、<span class="mono">indxc(i)</span>。</li>
-      <li><b>消去</b>：主元列整列乘上 1/主元（<span class="mono">pivinv</span>），再用它把其他每一列在 icol 這一行消成 0。對角線上的主元位置被設成 1，右邊「單位矩陣」的功能就由 a 自己承擔。</li>
-      <li><b>還原</b>：迴圈做完後，由 l = n 往回到 1，若 indxr(l) ≠ indxc(l)，就把 a 的這兩<b>行</b>對調，抵消先前因換列造成的行交換。</li>
-      <li>主元為 0（或同一行被選兩次）代表矩陣奇異，程式會停止。</li>
+      <li><b>全主元</b>：共做 n 步。每步在「尚未當過主元」的列、行（用 <span class="mono">used</span> 標記）中，找絕對值最大的元素當主元，記下它的列 <span class="mono">r</span> 與行 <span class="mono">c</span>。</li>
+      <li><b>換列</b>：若 r ≠ c，把 a 與 b 的這兩列對調，讓主元落在對角線，並把 (r, c) 存進 <span class="mono">rowp(step)</span>、<span class="mono">colp(step)</span>。</li>
+      <li><b>消去</b>：主元列整列除以主元，再用它把其他每一列在第 c 行消成 0。對角線上的主元位置被設成 1，右邊「單位矩陣」的功能由 a 自己承擔。</li>
+      <li><b>還原</b>：n 步做完後，由最後一步往回到第一步，若 rowp ≠ colp，就把 a 的這兩<b>行</b>對調，抵消先前因換列造成的行交換。</li>
+      <li>主元為 0 代表矩陣奇異，程式會停止。設定 <span class="mono">iprint = 1</span> 時，每一步會印出選到的主元，下面的「主元選取過程」就是這樣印出來的。</li>
     </ol>
-    <p class="meta" style="margin:10px 0 0">我另外用自己的追蹤版程式（同一演算法）印出每一步的主元位置，下面的主元選取表就是它的輸出；老師的 gaussj 本身沒有列印，我沒有改動它。</p>
   </div>
 
-  <h2 style="font-size:1.25rem;margin-top:28px"><small>SOURCE</small>主程式 <span class="mono" style="font-size:.9rem">xgaussj.f</span>（Fortran 77，固定格式）</h2>
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>SOURCE</small>Fortran 77 原始碼</h2>
   <div class="card">
-    <pre class="out src mono">C  第一題：以 Numerical Recipes 的 gaussj 求 4x4 反矩陣並驗算
-C  需連結 NR 的 gaussj.f
+    <details open><summary class="mono">xgaussj.f（主程式）</summary><pre class="out src mono">C  第一題：以 gaussj 求 4x4 反矩陣並驗算
+C  需連結 gaussj.f
       PROGRAM xgaussj
       INTEGER n,np,mp,i,j,k
       PARAMETER (n=4,np=4,mp=1)
       REAL a(np,np),ai(np,np),b(np,mp),p1(np,np),p2(np,np)
       REAL rhs(np),s,r1,r2,r3,r4,d1,d2,det4
+      INTEGER iprint
+      COMMON /gjopt/ iprint
       DATA rhs /1.,2.,3.,4./
       a(1,1)=0.
       a(1,2)=2.
@@ -111,8 +112,10 @@ C  需連結 NR 的 gaussj.f
 11      CONTINUE
         b(i,1)=rhs(i)
 12    CONTINUE
+      iprint=1
+      WRITE(*,&#x27;(A)&#x27;) &#x27;=== gaussj pivots ===&#x27;
       CALL gaussj(ai,n,np,b,1,mp)
-      WRITE(*,&#x27;(A)&#x27;) &#x27;=== inverse (NR gaussj) ===&#x27;
+      WRITE(*,&#x27;(A)&#x27;) &#x27;=== inverse (gaussj) ===&#x27;
       WRITE(*,&#x27;(4F16.10)&#x27;) ((ai(i,j),j=1,n),i=1,n)
       DO 23 i=1,n
         DO 22 j=1,n
@@ -191,22 +194,104 @@ C  獨立的行列式算法：部分主元高斯消去
 25    CONTINUE
       RETURN
       END
-</pre>
-    <p class="meta" style="margin:10px 0 0">編譯與執行（<span class="mono">gaussj.f</span> 取自老師的 N_Recipe 資料夾，這裡不重貼）：<br>
-    <span class="mono">gfortran -std=legacy -fdefault-real-8 xgaussj.f gaussj.f -o xgaussj &amp;&amp; ./xgaussj</span>（雙精度）<br>
-    <span class="mono">gfortran -std=legacy xgaussj.f gaussj.f -o xgaussj_s &amp;&amp; ./xgaussj_s</span>（老師程式原本的單精度 REAL）</p>
+</pre></details>
+    <details style="margin-top:12px"><summary class="mono">gaussj.f（副程式）</summary><pre class="out src mono">      SUBROUTINE gaussj(a,n,np,b,m,mp)
+C  Gauss-Jordan 消去法（全主元）。
+C  a(np,np) 的前 n x n 就地變成反矩陣；
+C  b(np,mp) 的前 n x m 就地變成 A x = b 的解。
+C  COMMON /gjopt/ iprint = 1 時，印出每一步選到的主元。
+      INTEGER n,np,m,mp
+      REAL a(np,np),b(np,mp)
+      INTEGER NMAX
+      PARAMETER (NMAX=50)
+      INTEGER used(NMAX),rowp(NMAX),colp(NMAX)
+      INTEGER step,i,j,l,r,c,iprint
+      REAL amax,piv,fac,tmp
+      COMMON /gjopt/ iprint
+      DO 10 j=1,n
+        used(j)=0
+10    CONTINUE
+      DO 100 step=1,n
+C       (1) 在尚未用過的列、行中找絕對值最大的元素
+        amax=-1.
+        r=0
+        c=0
+        DO 30 i=1,n
+          IF (used(i).eq.1) GOTO 30
+          DO 20 j=1,n
+            IF (used(j).eq.1) GOTO 20
+            IF (ABS(a(i,j)).ge.amax) THEN
+              amax=ABS(a(i,j))
+              r=i
+              c=j
+            ENDIF
+20        CONTINUE
+30      CONTINUE
+        used(c)=1
+C       (2) 換列，使主元落在對角線 (c,c)
+        IF (r.ne.c) THEN
+          DO 40 l=1,n
+            tmp=a(r,l)
+            a(r,l)=a(c,l)
+            a(c,l)=tmp
+40        CONTINUE
+          DO 50 l=1,m
+            tmp=b(r,l)
+            b(r,l)=b(c,l)
+            b(c,l)=tmp
+50        CONTINUE
+        ENDIF
+        rowp(step)=r
+        colp(step)=c
+        piv=a(c,c)
+        IF (iprint.eq.1) WRITE(*,&#x27;(A,I1,A,I1,A,I1,A,F12.8)&#x27;)
+     *       &#x27;step &#x27;,step,&#x27;: pivot at (row &#x27;,r,&#x27;, col &#x27;,c,
+     *       &#x27;) value = &#x27;,piv
+        IF (piv.eq.0.) STOP &#x27;gaussj: singular matrix&#x27;
+C       (3) 主元列除以主元
+        a(c,c)=1.
+        DO 60 l=1,n
+          a(c,l)=a(c,l)/piv
+60      CONTINUE
+        DO 70 l=1,m
+          b(c,l)=b(c,l)/piv
+70      CONTINUE
+C       (4) 其餘各列在第 c 行消成 0
+        DO 95 i=1,n
+          IF (i.eq.c) GOTO 95
+          fac=a(i,c)
+          a(i,c)=0.
+          DO 80 l=1,n
+            a(i,l)=a(i,l)-fac*a(c,l)
+80        CONTINUE
+          DO 90 l=1,m
+            b(i,l)=b(i,l)-fac*b(c,l)
+90        CONTINUE
+95      CONTINUE
+100   CONTINUE
+C     (5) 依序反向還原因換列造成的行交換
+      DO 130 step=n,1,-1
+        IF (rowp(step).ne.colp(step)) THEN
+          DO 120 l=1,n
+            tmp=a(l,rowp(step))
+            a(l,rowp(step))=a(l,colp(step))
+            a(l,colp(step))=tmp
+120       CONTINUE
+        ENDIF
+130   CONTINUE
+      RETURN
+      END
+</pre></details>
+    <p class="meta" style="margin:10px 0 0">編譯與執行：<span class="mono">gfortran -std=legacy -fdefault-real-8 xgaussj.f gaussj.f -o xgaussj &amp;&amp; ./xgaussj</span>（<span class="mono">-fdefault-real-8</span> 讓 REAL 變成雙精度）。</p>
   </div>
 
-  <h2 style="font-size:1.25rem;margin-top:28px"><small>RESULT</small>執行結果與答案（老師的 gaussj 實際執行）</h2>
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>RESULT</small>執行結果與答案</h2>
   <div class="card">
-    <h4 style="color:var(--acc);margin-bottom:6px">主元選取過程</h4>
-    <div class="tw"><table>
-      <tr><th>步驟</th><th>主元位置（列, 行）</th><th>主元值</th></tr>
-      <tr><td>1</td><td>(4, 4)</td><td>5.00000000</td></tr>
-      <tr><td>2</td><td>(3, 3)</td><td>4.40000000</td></tr>
-      <tr><td>3</td><td>(2, 1)</td><td>2.90909091</td></tr>
-      <tr><td>4</td><td>(2, 2)</td><td>2.00000000</td></tr>
-    </table></div>
+    <h4 style="color:var(--acc);margin-bottom:6px">主元選取過程（程式輸出）</h4>
+    <pre class="out mono">step 1: pivot at (row 4, col 4) value =   5.00000000
+step 2: pivot at (row 3, col 3) value =   4.40000000
+step 3: pivot at (row 2, col 1) value =   2.90909091
+step 4: pivot at (row 2, col 2) value =   2.00000000</pre>
 
     <h4 style="color:var(--acc);margin:20px 0 6px">答案：反矩陣 A⁻¹</h4>
     <div class="mats">
@@ -219,21 +304,20 @@ C  獨立的行列式算法：部分主元高斯消去
       <table class="mat"><tr><td>−1/4</td><td>3/8</td><td>−1/8</td><td>0</td></tr><tr><td>1/2</td><td>−1/16</td><td>−1/16</td><td>1/8</td></tr><tr><td>1/8</td><td>−1/32</td><td>7/32</td><td>−1/16</td></tr><tr><td>1/8</td><td>−5/32</td><td>3/32</td><td>3/16</td></tr></table>
     </div>
 
-    <h4 style="color:var(--acc);margin:20px 0 6px">驗算：雙精度 與 單精度（老師程式的 REAL）</h4>
+    <h4 style="color:var(--acc);margin:20px 0 6px">驗算</h4>
     <div class="tw"><table>
-      <tr><th style="text-align:left">項目</th><th>雙精度 (-fdefault-real-8)</th><th>單精度 (REAL)</th></tr>
-      <tr><td style="text-align:left;font-family:inherit">max|A·A⁻¹ − I|</td><td>2.220E−16</td><td>5.960E−08</td></tr>
-      <tr><td style="text-align:left;font-family:inherit">max|A⁻¹·A − I|</td><td>2.220E−16</td><td>5.960E−08</td></tr>
-      <tr><td style="text-align:left;font-family:inherit">解 x（A x = b，b=[1,2,3,4]ᵀ）</td><td>[0.125, 0.6875, 0.46875, 0.84375]</td><td>同左（8 位內一致）</td></tr>
-      <tr><td style="text-align:left;font-family:inherit">max|A x − b|</td><td>2.220E−16</td><td>0.000E+00</td></tr>
-      <tr><td style="text-align:left;font-family:inherit">det(A)（另一種算法）</td><td>−128.00000000</td><td>−127.99999237</td></tr>
-      <tr><td style="text-align:left;font-family:inherit">det(A)·det(A⁻¹)</td><td>1.00000000</td><td>0.99999994</td></tr>
+      <tr><th style="text-align:left">項目</th><th>結果</th><th>判定</th></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A·A⁻¹ − I|</td><td>2.2204E−16</td><td>✓ 達機器精度</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A⁻¹·A − I|</td><td>2.2204E−16</td><td>✓</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">解 A x = b：x</td><td>[0.125, 0.6875, 0.46875, 0.84375]</td><td>✓ 等於精確值 [1/8, 11/16, 15/32, 27/32]</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A x − b|</td><td>2.2204E−16</td><td>✓</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">det(A)（另一種算法）</td><td>−128.00000000</td><td>✓ 非零，可逆</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">det(A)·det(A⁻¹)</td><td>1.00000000</td><td>✓</td></tr>
     </table></div>
-    <p class="meta" style="margin:8px 0 0">判定：兩種精度都通過。雙精度殘差到機器精度（約 1e-16）；單精度 REAL 約有 7 位有效數字，殘差約 6e-8 是預期的捨入誤差，不是演算法錯誤。精確解 x = [1/8, 11/16, 15/32, 27/32]，det(A) = −128。</p>
 
     <h4 style="color:var(--acc);margin:20px 0 6px">網頁即時交叉驗證</h4>
     <div class="badges" id="gjbadges"></div>
-    <p class="meta" style="margin:10px 0 0">雙精度程式實際輸出的 A·A⁻¹（取 10 位小數）：</p>
+    <p class="meta" style="margin:10px 0 0">程式實際輸出的 A·A⁻¹（取 10 位小數）：</p>
     <pre class="out mono">    1.0000000000   -0.0000000000   -0.0000000000    0.0000000000
    -0.0000000000    1.0000000000    0.0000000000    0.0000000000
    -0.0000000000    0.0000000000    1.0000000000    0.0000000000
@@ -335,9 +419,9 @@ th{font-family:inherit;color:var(--mute);font-weight:600;font-size:.8rem}
     <div class="sec"><h4>⑤ 步長減半實驗</h4><div class="tw"><table id="tbl"></table></div>
       <div class="badges" id="badges"></div></div>
 
-    <div class="sec"><h4>⑥ 老師的方法：Fortran 77，NR 的 rk4 / rkdumb（雙精度）實際輸出</h4>
+    <div class="sec"><h4>⑥ Fortran 77 程式實際輸出（rk4 / rkdumb，雙精度）</h4>
       <pre class="out mono" id="fortout"></pre>
-      <p class="meta" style="margin:8px 0 0">第一步 k₁～k₄、rkdumb 的 10 步逐步表、步長減半收斂與答案，都是 <span class="mono">xrk4.f</span> 連結老師的 rk4.f、rkdumb.f 實際執行的輸出。「max|my u1 − NR rk4 u1|」是我手算的第一步與 rk4 副程式結果的差，為 0 表示完全一致。</p></div>
+      <p class="meta" style="margin:8px 0 0">這是 <span class="mono">xrk4.f</span> 實際執行的輸出：第一步 k₁～k₄、rkdumb 的 10 步逐步表、步長減半收斂和答案。</p></div>
     <div class="answer" id="answer"></div>
   </div>
 </section>
@@ -349,15 +433,6 @@ th{font-family:inherit;color:var(--mute);font-weight:600;font-size:.8rem}
 <section id="answers">
   <h2><small>ANSWERS</small>答案總表</h2>
   <div class="card"><div class="tw"><table id="sum"></table></div>
-  <h4 style="margin:18px 0 6px;color:var(--acc)">老師的 Fortran 程式：單精度 REAL 與雙精度的最大誤差</h4>
-  <div class="tw"><table>
-    <tr><th style="text-align:left">題目</th><th>單精度 (REAL)</th><th>雙精度 (-fdefault-real-8)</th></tr>
-    <tr><td style="text-align:left;font-family:inherit">題1 二階</td><td>4.768E−07</td><td>1.104E−08</td></tr>
-    <tr><td style="text-align:left;font-family:inherit">題2 三階非線性</td><td>1.471E−07</td><td>1.571E−10</td></tr>
-    <tr><td style="text-align:left;font-family:inherit">題3 四階重根</td><td>3.874E−07</td><td>1.089E−10</td></tr>
-    <tr><td style="text-align:left;font-family:inherit">題4 四階非線性</td><td>3.979E−06</td><td>5.660E−09</td></tr>
-  </table></div>
-  <p class="meta" style="margin:8px 0 14px">單精度的誤差卡在 1e-7 左右，繼續縮小步長也不會變小（步長減半時階數掉到 0～2），因為 REAL 只有約 7 位有效數字，捨入誤差蓋過了截斷誤差。換成雙精度後，階數回到約 4。</p>
   <p class="meta" style="margin:10px 0 0">RK4 使用每題步長減半實驗中最細的網格（n = 16 × 基準步數）。DOP853 是我在 Python 中用 SciPy（rtol=atol=1e-13）預先算好的獨立參考值。</p></div>
 </section>
 
@@ -375,17 +450,19 @@ th{font-family:inherit;color:var(--mute);font-weight:600;font-size:.8rem}
 </section>
 
 <style>
+details summary{cursor:pointer;margin-bottom:6px;color:var(--acc)}
 pre.code{background:var(--code);border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:.85rem;line-height:1.65;margin:0}
 </style>
 <section id="code">
-  <h2><small>CODE</small>第二題主程式 <span class="mono" style="font-size:.9rem">xrk4.f</span></h2>
-  <pre class="code mono src" style="max-height:560px">C  第二題：以 Numerical Recipes 的 rk4 / rkdumb 求解二、三、四階 ODE 並驗算
-C  需連結 NR 的 rk4.f、rkdumb.f，以及 problems.f (精確解與強迫項)
+  <h2><small>CODE</small>第二題 Fortran 77 原始碼</h2>
+  <div class="card">
+    <details open><summary class="mono">xrk4.f（主程式，含 derivs）</summary><pre class="out src mono">C  第二題：以 rk4 / rkdumb 求解二、三、四階 ODE 並驗算
+C  需連結 rk4.f、rkdumb.f、problems.f (精確解與強迫項)
       PROGRAM xrk4
       INTEGER NMAX,NSTPMX
       PARAMETER (NMAX=50,NSTPMX=200)
       INTEGER ip,m,nb,n,kk,i,jp,nord(4),nbase(4)
-      REAL tend(4),T,h,u0(4),ex(4),vk(4),dv(4),tmp(4)
+      REAL tend(4),T,h,u0(4),ex(4),tmp(4)
       REAL k1(4),k2(4),k3(4),k4(4),u1(4),un(4,0:5),e(0:5)
       REAL xx(NSTPMX),y(NMAX,NSTPMX),err,rich,ord,res,fa(4),fb(4)
       CHARACTER*30 nm(4)
@@ -423,8 +500,6 @@ C ---- (A) 第一步詳解 n=10
         DO 14 i=1,m
           u1(i)=u0(i)+h/6.*(k1(i)+2.*k2(i)+2.*k3(i)+k4(i))
 14      CONTINUE
-        CALL derivs(0.,u0,dv)
-        CALL rk4(u0,dv,m,0.,h,vk,derivs)
         CALL exact(jp,h,ex)
         WRITE(*,&#x27;(/,A,F7.4)&#x27;) &#x27;-- first step, h = &#x27;,h
         WRITE(*,&#x27;(A12,4F16.8)&#x27;) &#x27;k1&#x27;,(k1(i),i=1,m)
@@ -433,11 +508,6 @@ C ---- (A) 第一步詳解 n=10
         WRITE(*,&#x27;(A12,4F16.8)&#x27;) &#x27;k4&#x27;,(k4(i),i=1,m)
         WRITE(*,&#x27;(A12,4F16.8)&#x27;) &#x27;u1&#x27;,(u1(i),i=1,m)
         WRITE(*,&#x27;(A12,4F16.8)&#x27;) &#x27;exact u(h)&#x27;,(ex(i),i=1,m)
-        err=0.
-        DO 15 i=1,m
-          err=MAX(err,ABS(u1(i)-vk(i)))
-15      CONTINUE
-        WRITE(*,&#x27;(A,ES10.2)&#x27;) &#x27;max|my u1 - NR rk4 u1| = &#x27;,err
 C ---- (B) rkdumb 逐步表 n=10
         CALL rkdumb(u0,m,0.,T,10,derivs)
         WRITE(*,*)
@@ -497,7 +567,7 @@ C ---- (D) 答案與殘差
       END
 
       SUBROUTINE integ(m,x1,x2,n,v0,vout)
-C  以 NR 的 rk4 連續推進 n 步
+C  以 rk4 連續推進 n 步
       INTEGER m,n,i,k
       REAL x1,x2,v0(m),vout(m),v(4),dv(4),h,x
       EXTERNAL derivs
@@ -542,13 +612,122 @@ C  以 NR 的 rk4 連續推進 n 步
       ENDIF
       RETURN
       END
-</pre>
-  <p class="meta" style="margin-top:10px"><span class="mono">derivs(x,y,dydx)</span> 是老師的寫法：把高階方程降成一階系統，再交給 <span class="mono">rk4</span> 逐步推進、交給 <span class="mono">rkdumb</span> 存下整條路徑。<span class="mono">problems.f</span>（精確解的各階導數與強迫項）由 sympy 產生，一起放在 GitHub 的 fortran 資料夾。<br>
-  編譯：<span class="mono">gfortran -std=legacy -fdefault-real-8 xrk4.f problems.f rk4.f rkdumb.f -o xrk4 &amp;&amp; ./xrk4</span>（rk4.f、rkdumb.f 取自老師的 N_Recipe，這裡不重貼）</p>
-</section>
+</pre></details>
+    <details style="margin-top:12px"><summary class="mono">rk4.f</summary><pre class="out src mono">      SUBROUTINE rk4(y,dydx,n,x,h,yout,derivs)
+C  經典四階 Runge-Kutta：由 (x,y) 前進一步 h，結果放在 yout。
+C  dydx 是 x 處已算好的導數 (即 k1)。yout 可以和 y 是同一個陣列。
+      INTEGER n,i
+      REAL y(n),dydx(n),yout(n),x,h,hh
+      REAL yt(50),k2(50),k3(50),k4(50)
+      EXTERNAL derivs
+      hh=0.5*h
+      DO 10 i=1,n
+        yt(i)=y(i)+hh*dydx(i)
+10    CONTINUE
+      CALL derivs(x+hh,yt,k2)
+      DO 20 i=1,n
+        yt(i)=y(i)+hh*k2(i)
+20    CONTINUE
+      CALL derivs(x+hh,yt,k3)
+      DO 30 i=1,n
+        yt(i)=y(i)+h*k3(i)
+30    CONTINUE
+      CALL derivs(x+h,yt,k4)
+      DO 40 i=1,n
+        yout(i)=y(i)+h/6.*(dydx(i)+2.*k2(i)+2.*k3(i)+k4(i))
+40    CONTINUE
+      RETURN
+      END
+</pre></details>
+    <details style="margin-top:12px"><summary class="mono">rkdumb.f</summary><pre class="out src mono">      SUBROUTINE rkdumb(vstart,nvar,x1,x2,nstep,derivs)
+C  用固定步長的 rk4 從 x1 積分到 x2，共 nstep 步 (最多 199 步)，
+C  每一步的 x 與全部狀態存在 COMMON /path/ 的 xx(k)、y(i,k)。
+      INTEGER nvar,nstep,NMAX,NSTPMX
+      PARAMETER (NMAX=50,NSTPMX=200)
+      REAL vstart(nvar),x1,x2
+      REAL xx(NSTPMX),y(NMAX,NSTPMX)
+      COMMON /path/ xx,y
+      INTEGER i,k
+      REAL h,x,v(NMAX),dv(NMAX)
+      EXTERNAL derivs
+      DO 10 i=1,nvar
+        v(i)=vstart(i)
+        y(i,1)=v(i)
+10    CONTINUE
+      xx(1)=x1
+      h=(x2-x1)/nstep
+      x=x1
+      DO 30 k=1,nstep
+        CALL derivs(x,v,dv)
+        CALL rk4(v,dv,nvar,x,h,v,derivs)
+        x=x1+k*h
+        xx(k+1)=x
+        DO 20 i=1,nvar
+          y(i,k+1)=v(i)
+20      CONTINUE
+30    CONTINUE
+      RETURN
+      END
+</pre></details>
+    <details style="margin-top:12px"><summary class="mono">problems.f（精確解與強迫項，由 sympy 產生）</summary><pre class="out src mono">C  由 sympy 產生：各題精確解的各階導數 exact() 與強迫項 forc()  (題 1~4)
+      SUBROUTINE exact(ip,x,ex)
+      INTEGER ip
+      REAL x,ex(4)
+      IF (ip.eq.1) THEN
+      ex(1) = x*exp(-x) + sin(2.0d0*x)
+      ex(2) = -x*exp(-x) + 2*cos(2.0d0*x) + exp(-x)
+      ENDIF
+      IF (ip.eq.2) THEN
+      ex(1) = x + exp(-x)*cos(x)
+      ex(2) = 1 - exp(-x)*sin(x) - exp(-x)*cos(x)
+      ex(3) = 2*exp(-x)*sin(x)
+      ENDIF
+      IF (ip.eq.3) THEN
+      ex(1) = ((1.0d0/2.0d0)*x**3 - x**2 + 2*x + 1)*exp(-x)
+      ex(2) = ((3.0d0/2.0d0)*x**2 - 2*x + 2)*exp(-x) - ((1.0d0/2.0d0)*x
+     @ **3 - x**2 + 2*x + 1)*exp(-x)
+      ex(3) = ((1.0d0/2.0d0)*x**3 - 4*x**2 + 9*x - 5)*exp(-x)
+      ex(4) = (-1.0d0/2.0d0*x**3 + (11.0d0/2.0d0)*x**2 - 17*x + 14)*exp(
+     @ -x)
+      ENDIF
+      IF (ip.eq.4) THEN
+      ex(1) = 1 + exp(-x)*sin(2.0d0*x)
+      ex(2) = -exp(-x)*sin(2.0d0*x) + 2*exp(-x)*cos(2.0d0*x)
+      ex(3) = -(3*sin(2.0d0*x) + 4*cos(2.0d0*x))*exp(-x)
+      ex(4) = (11*sin(2.0d0*x) - 2*cos(2.0d0*x))*exp(-x)
+      ENDIF
+      RETURN
+      END
+
+      REAL FUNCTION forc(ip,x)
+      INTEGER ip
+      REAL x
+      forc=0.
+      IF (ip.eq.1) THEN
+      forc = (4*x + 2*exp(x)*cos(2.0d0*x) - 1)*exp(-x)
+      ENDIF
+      IF (ip.eq.2) THEN
+      forc = (x*exp(2.0d0*x) - (x*exp(x) + cos(x))*(-exp(x) + sqrt(2.0d0
+     @ )*sin(x + 0.78539816339744831d0)) + (2*sin(x) + 3*cos(x))*exp(x))
+     @ *exp(-2.0d0*x)
+      ENDIF
+      IF (ip.eq.3) THEN
+      forc = 0
+      ENDIF
+      IF (ip.eq.4) THEN
+      forc = (-(exp(x) + sin(2.0d0*x))*(3*sin(2.0d0*x) + 4*cos(2.0d0*x
+     @ )) + 6*(-sin(2.0d0*x) + 4*cos(2.0d0*x))*exp(x) + exp(2.0d0*x))*
+     @ exp(-2.0d0*x)
+      ENDIF
+      RETURN
+      END
+</pre></details>
+    <p class="meta" style="margin:10px 0 0"><span class="mono">derivs(x,y,dydx)</span> 把高階方程降成一階系統；<span class="mono">rk4</span> 前進一步，<span class="mono">rkdumb</span> 反覆呼叫它並存下整條路徑。<br>編譯：<span class="mono">gfortran -std=legacy -fdefault-real-8 xrk4.f problems.f rk4.f rkdumb.f -o xrk4 &amp;&amp; ./xrk4</span></p>
+  </div>
+  </section>
 
 <footer style="margin-top:56px;color:var(--mute);font-size:.85rem;border-top:1px solid var(--line);padding-top:16px">
-  「⑥ 老師的方法」與第一題的結果，是我實際編譯、執行 Fortran 程式得到的輸出；其餘互動圖表在瀏覽器中即時計算（DOP853 參考值預先算好）。
+  Fortran 的輸出是我實際編譯、執行得到的結果；互動圖表在瀏覽器中即時計算（DOP853 參考值預先算好）。
 </footer>
 </main>
 
@@ -635,7 +814,7 @@ function frame(svg,xr,yr,xl,yl){
 }
 
 // ---------- 渲染 ----------
-const FORT={"q1": {"text": "Problem 1  Q1 2nd order                     T =  3.0\ninitial values u0 =    0.00000   3.00000\n\n-- first step, h =  0.3000\n          k1      3.00000000     -2.00000000\n          k2      2.70000000     -2.93361021\n          k3      2.55995847     -2.61356868\n          k4      2.21592940     -3.48904468\n          u1      0.78679232      2.17082988\n  exact u(h)      0.78688794      2.16924398\nmax|my u1 - NR rk4 u1| =   0.00E+00\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      0.00000000      0.00000000   0.000E+00\n   1    0.3000      0.78679232      0.78688794   9.562E-05\n   2    0.6000      1.26167099      1.26132607   3.449E-04\n   3    0.9000      1.34100359      1.33976032   1.243E-03\n   4    1.2000      1.03908705      1.03689623   2.191E-03\n   5    1.5000      0.47846889      0.47581525   2.654E-03\n   6    1.8000     -0.14274099     -0.14498244   2.241E-03\n   7    2.1000     -0.61350183     -0.61441727   9.154E-04\n   8    2.4000     -0.77939885     -0.77844152   9.573E-04\n   9    2.7000     -0.59403647     -0.59130960   2.727E-03\n  10    3.0000     -0.13376473     -0.13005429   3.710E-03\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000   -0.1307776550   7.234E-04     0.00     4.533E-05\n    30   0.10000   -0.1300977392   4.345E-05     4.06     2.721E-06\n    60   0.05000   -0.1300569276   2.634E-06     4.04     1.648E-07\n   120   0.02500   -0.1300544548   1.714E-07     3.94     1.069E-08\n   240   0.01250   -0.1300543031   1.104E-08     3.96     6.893E-10\n\nANSWER  y(T) RK4 (n=16*nb) =    -0.1300543031\n        y(T) exact         =    -0.1300542931\n        max error          =  1.104E-08\n        residual |F(u)-F(ex)| =  2.901E-08", "yT": -0.1300543031}, "q2": {"text": "Problem 2  Q2 3rd order nonlinear           T =  3.0\ninitial values u0 =    1.00000   0.00000   0.00000\n\n-- first step, h =  0.3000\n          k1      0.00000000      0.00000000      2.00000000\n          k2      0.00000000      0.30000000      1.38073011\n          k3      0.04500000      0.20710952      1.52151108\n          k4      0.06213286      0.45645332      0.94557680\n          u1      1.00760664      0.07353362      0.43750296\n  exact u(h)      1.00773068      0.07334257      0.43785351\nmax|my u1 - NR rk4 u1| =   0.00E+00\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.3000      1.00760664      1.00773068   1.240E-04\n   2    0.6000      1.05279374      1.05295379   1.600E-04\n   3    0.9000      1.15257617      1.15272775   1.516E-04\n   4    1.2000      1.30901295      1.30914006   1.271E-04\n   5    1.5000      1.51568130      1.51578360   1.023E-04\n   6    1.8000      1.76236093      1.76244375   8.282E-05\n   7    2.1000      2.03811026      2.03817835   6.809E-05\n   8    2.4000      2.33304999      2.33310515   5.516E-05\n   9    2.7000      2.63920004      2.63924137   4.133E-05\n  10    3.0000      2.95068554      2.95071118   2.564E-05\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000    2.9507068341   1.052E-05     0.00     6.577E-07\n    30   0.10000    2.9507109572   6.542E-07     4.01     4.091E-08\n    60   0.05000    2.9507111639   4.055E-08     4.01     2.535E-09\n   120   0.02500    2.9507111752   2.521E-09     4.01     1.576E-10\n   240   0.01250    2.9507111758   1.571E-10     4.00     9.820E-12\n\nANSWER  y(T) RK4 (n=16*nb) =     2.9507111758\n        y(T) exact         =     2.9507111759\n        max error          =  1.571E-10\n        residual |F(u)-F(ex)| =  3.271E-10", "yT": 2.9507111758}, "q3": {"text": "Problem 3  Q3 4th order repeated root       T =  4.0\ninitial values u0 =    1.00000   1.00000  -5.00000  14.00000\n\n-- first step, h =  0.4000\n          k1      1.00000000     -5.00000000     14.00000000    -31.00000000\n          k2      0.00000000     -2.20000000      7.80000000    -19.20000000\n          k3      0.56000000     -3.44000000     10.16000000    -23.24000000\n          k4     -0.37600000     -0.93600000      4.70400000    -12.92000000\n          u1      1.11626667     -0.14773333     -1.35840000      5.41333333\n  exact u(h)      1.12077512     -0.15551425     -1.34600265      5.39473573\nmax|my u1 - NR rk4 u1| =   1.78E-15\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.4000      1.11626667      1.12077512   4.508E-03\n   2    0.8000      0.99128007      0.99571298   4.433E-03\n   3    1.2000      0.84746696      0.85057245   3.105E-03\n   4    1.6000      0.74280540      0.74459436   1.789E-03\n   5    2.0000      0.67583398      0.67667642   8.424E-04\n   6    2.4000      0.63039722      0.63067121   2.740E-04\n   7    2.8000      0.59206055      0.59204677   1.378E-05\n   8    3.2000      0.55220887      0.55208329   1.256E-04\n   9    3.6000      0.50748892      0.50734688   1.420E-04\n  10    4.0000      0.45800687      0.45789097   1.159E-04\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    20   0.20000    0.4578970421   1.258E-05     0.00     7.994E-07\n    40   0.10000    0.4578913139   5.899E-07     4.41     3.722E-08\n    80   0.05000    0.4578909924   3.155E-08     4.22     1.982E-09\n   160   0.02500    0.4578909734   1.817E-09     4.12     1.139E-10\n   320   0.01250    0.4578909723   1.089E-10     4.06     6.815E-12\n\nANSWER  y(T) RK4 (n=16*nb) =     0.4578909723\n        y(T) exact         =     0.4578909722\n        max error          =  1.089E-10\n        residual |F(u)-F(ex)| =  4.424E-10", "yT": 0.4578909723}, "q4": {"text": "Problem 4  Q4 4th order nonlinear           T =  3.0\ninitial values u0 =    1.00000   2.00000  -4.00000  -2.00000\n\n-- first step, h =  0.3000\n          k1      2.00000000     -4.00000000     -2.00000000     24.00000000\n          k2      1.40000000     -4.30000000      1.60000000     18.41541863\n          k3      1.35500000     -3.76000000      0.76231279     17.46501863\n          k4      0.87200000     -3.77130616      3.23950559     11.81369244\n          u1      1.41910000      0.80543469     -3.70179344      3.37872835\n  exact u(h)      1.41829743      0.80454989     -3.70058694      3.37842443\nmax|my u1 - NR rk4 u1| =   0.00E+00\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.3000      1.41910000      1.41829743   8.026E-04\n   2    0.6000      1.51331959      1.51151390   1.806E-03\n   3    0.9000      1.39854992      1.39593690   2.613E-03\n   4    1.2000      1.20643082      1.20344560   2.985E-03\n   5    1.5000      1.03440561      1.03148813   2.917E-03\n   6    1.8000      0.92937835      0.92685186   2.526E-03\n   7    2.1000      0.89518899      0.89326994   1.919E-03\n   8    2.4000      0.91076630      0.90962999   1.136E-03\n   9    2.7000      0.94822786      0.94806597   1.619E-04\n  10    3.0000      0.98504187      0.98608872   1.047E-03\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000    0.9858510775   7.431E-04     0.00     4.722E-05\n    30   0.10000    0.9860751339   3.482E-05     4.42     2.203E-06\n    60   0.05000    0.9860879864   1.769E-06     4.30     1.115E-07\n   120   0.02500    0.9860886803   9.732E-08     4.18     6.110E-09\n   240   0.01250    0.9860887191   5.660E-09     4.10     3.546E-10\n\nANSWER  y(T) RK4 (n=16*nb) =     0.9860887191\n        y(T) exact         =     0.9860887215\n        max error          =  5.660E-09\n        residual |F(u)-F(ex)| =  5.660E-09", "yT": 0.9860887191}};
+const FORT={"q1": {"text": "Problem 1  Q1 2nd order                     T =  3.0\ninitial values u0 =    0.00000   3.00000\n\n-- first step, h =  0.3000\n          k1      3.00000000     -2.00000000\n          k2      2.70000000     -2.93361021\n          k3      2.55995847     -2.61356868\n          k4      2.21592940     -3.48904468\n          u1      0.78679232      2.17082988\n  exact u(h)      0.78688794      2.16924398\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      0.00000000      0.00000000   0.000E+00\n   1    0.3000      0.78679232      0.78688794   9.562E-05\n   2    0.6000      1.26167099      1.26132607   3.449E-04\n   3    0.9000      1.34100359      1.33976032   1.243E-03\n   4    1.2000      1.03908705      1.03689623   2.191E-03\n   5    1.5000      0.47846889      0.47581525   2.654E-03\n   6    1.8000     -0.14274099     -0.14498244   2.241E-03\n   7    2.1000     -0.61350183     -0.61441727   9.154E-04\n   8    2.4000     -0.77939885     -0.77844152   9.573E-04\n   9    2.7000     -0.59403647     -0.59130960   2.727E-03\n  10    3.0000     -0.13376473     -0.13005429   3.710E-03\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000   -0.1307776550   7.234E-04     0.00     4.533E-05\n    30   0.10000   -0.1300977392   4.345E-05     4.06     2.721E-06\n    60   0.05000   -0.1300569276   2.634E-06     4.04     1.648E-07\n   120   0.02500   -0.1300544548   1.714E-07     3.94     1.069E-08\n   240   0.01250   -0.1300543031   1.104E-08     3.96     6.893E-10\n\nANSWER  y(T) RK4 (n=16*nb) =    -0.1300543031\n        y(T) exact         =    -0.1300542931\n        max error          =  1.104E-08\n        residual |F(u)-F(ex)| =  2.901E-08", "yT": -0.1300543031}, "q2": {"text": "Problem 2  Q2 3rd order nonlinear           T =  3.0\ninitial values u0 =    1.00000   0.00000   0.00000\n\n-- first step, h =  0.3000\n          k1      0.00000000      0.00000000      2.00000000\n          k2      0.00000000      0.30000000      1.38073011\n          k3      0.04500000      0.20710952      1.52151108\n          k4      0.06213286      0.45645332      0.94557680\n          u1      1.00760664      0.07353362      0.43750296\n  exact u(h)      1.00773068      0.07334257      0.43785351\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.3000      1.00760664      1.00773068   1.240E-04\n   2    0.6000      1.05279374      1.05295379   1.600E-04\n   3    0.9000      1.15257617      1.15272775   1.516E-04\n   4    1.2000      1.30901295      1.30914006   1.271E-04\n   5    1.5000      1.51568130      1.51578360   1.023E-04\n   6    1.8000      1.76236093      1.76244375   8.282E-05\n   7    2.1000      2.03811026      2.03817835   6.809E-05\n   8    2.4000      2.33304999      2.33310515   5.516E-05\n   9    2.7000      2.63920004      2.63924137   4.133E-05\n  10    3.0000      2.95068554      2.95071118   2.564E-05\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000    2.9507068341   1.052E-05     0.00     6.577E-07\n    30   0.10000    2.9507109572   6.542E-07     4.01     4.091E-08\n    60   0.05000    2.9507111639   4.055E-08     4.01     2.535E-09\n   120   0.02500    2.9507111752   2.521E-09     4.01     1.576E-10\n   240   0.01250    2.9507111758   1.571E-10     4.00     9.820E-12\n\nANSWER  y(T) RK4 (n=16*nb) =     2.9507111758\n        y(T) exact         =     2.9507111759\n        max error          =  1.571E-10\n        residual |F(u)-F(ex)| =  3.271E-10", "yT": 2.9507111758}, "q3": {"text": "Problem 3  Q3 4th order repeated root       T =  4.0\ninitial values u0 =    1.00000   1.00000  -5.00000  14.00000\n\n-- first step, h =  0.4000\n          k1      1.00000000     -5.00000000     14.00000000    -31.00000000\n          k2      0.00000000     -2.20000000      7.80000000    -19.20000000\n          k3      0.56000000     -3.44000000     10.16000000    -23.24000000\n          k4     -0.37600000     -0.93600000      4.70400000    -12.92000000\n          u1      1.11626667     -0.14773333     -1.35840000      5.41333333\n  exact u(h)      1.12077512     -0.15551425     -1.34600265      5.39473573\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.4000      1.11626667      1.12077512   4.508E-03\n   2    0.8000      0.99128007      0.99571298   4.433E-03\n   3    1.2000      0.84746696      0.85057245   3.105E-03\n   4    1.6000      0.74280540      0.74459436   1.789E-03\n   5    2.0000      0.67583398      0.67667642   8.424E-04\n   6    2.4000      0.63039722      0.63067121   2.740E-04\n   7    2.8000      0.59206055      0.59204677   1.378E-05\n   8    3.2000      0.55220887      0.55208329   1.256E-04\n   9    3.6000      0.50748892      0.50734688   1.420E-04\n  10    4.0000      0.45800687      0.45789097   1.159E-04\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    20   0.20000    0.4578970421   1.258E-05     0.00     7.994E-07\n    40   0.10000    0.4578913139   5.899E-07     4.41     3.722E-08\n    80   0.05000    0.4578909924   3.155E-08     4.22     1.982E-09\n   160   0.02500    0.4578909734   1.817E-09     4.12     1.139E-10\n   320   0.01250    0.4578909723   1.089E-10     4.06     6.815E-12\n\nANSWER  y(T) RK4 (n=16*nb) =     0.4578909723\n        y(T) exact         =     0.4578909722\n        max error          =  1.089E-10\n        residual |F(u)-F(ex)| =  4.424E-10", "yT": 0.4578909723}, "q4": {"text": "Problem 4  Q4 4th order nonlinear           T =  3.0\ninitial values u0 =    1.00000   2.00000  -4.00000  -2.00000\n\n-- first step, h =  0.3000\n          k1      2.00000000     -4.00000000     -2.00000000     24.00000000\n          k2      1.40000000     -4.30000000      1.60000000     18.41541863\n          k3      1.35500000     -3.76000000      0.76231279     17.46501863\n          k4      0.87200000     -3.77130616      3.23950559     11.81369244\n          u1      1.41910000      0.80543469     -3.70179344      3.37872835\n  exact u(h)      1.41829743      0.80454989     -3.70058694      3.37842443\n\n-- rkdumb, 10 steps: i t RK4y exact |err|\n   0    0.0000      1.00000000      1.00000000   0.000E+00\n   1    0.3000      1.41910000      1.41829743   8.026E-04\n   2    0.6000      1.51331959      1.51151390   1.806E-03\n   3    0.9000      1.39854992      1.39593690   2.613E-03\n   4    1.2000      1.20643082      1.20344560   2.985E-03\n   5    1.5000      1.03440561      1.03148813   2.917E-03\n   6    1.8000      0.92937835      0.92685186   2.526E-03\n   7    2.1000      0.89518899      0.89326994   1.919E-03\n   8    2.4000      0.91076630      0.90962999   1.136E-03\n   9    2.7000      0.94822786      0.94806597   1.619E-04\n  10    3.0000      0.98504187      0.98608872   1.047E-03\n\n-- convergence (max err over all components)\n     n        h          y(T)           max err     order    Richardson est.\n    15   0.20000    0.9858510775   7.431E-04     0.00     4.722E-05\n    30   0.10000    0.9860751339   3.482E-05     4.42     2.203E-06\n    60   0.05000    0.9860879864   1.769E-06     4.30     1.115E-07\n   120   0.02500    0.9860886803   9.732E-08     4.18     6.110E-09\n   240   0.01250    0.9860887191   5.660E-09     4.10     3.546E-10\n\nANSWER  y(T) RK4 (n=16*nb) =     0.9860887191\n        y(T) exact         =     0.9860887215\n        max error          =  5.660E-09\n        residual |F(u)-F(ex)| =  5.660E-09", "yT": 0.9860887191}};
 let cur=P[0];
 const $=id=>document.getElementById(id);
 const sci=v=>v===0?'0':v.toExponential(2);
@@ -684,7 +863,7 @@ function renderTable(p){
     [ratio>0.6&&ratio<1.6,`Richardson 估計 ÷ 實際誤差 ≈ ${ratio.toFixed(2)}（以 n=${rows[4].n} 的解為例）`],
     [res<1e-3*Math.max(1,Math.abs(L.u[0])),`方程殘差 ${sci(res)}`],
     [dd<=1.5*L.err+1e-10,`與 SciPy DOP853 最大差 ${sci(dd)}`],
-    [Math.abs(L.u[0]-FORT[p.id].yT)<1e-9,`與老師方法（NR rk4，Fortran）y(T) 差 ${sci(Math.abs(L.u[0]-FORT[p.id].yT))}`]];
+    [Math.abs(L.u[0]-FORT[p.id].yT)<1e-9,`與 Fortran 程式輸出的 y(T) 差 ${sci(Math.abs(L.u[0]-FORT[p.id].yT))}`]];
   $('badges').innerHTML=B.map(b=>`<span class="badge ${b[0]?'':'bad'}">${b[0]?'✓':'✗'} ${b[1]}</span>`).join('');
   $('answer').innerHTML=`<b>答案</b>：y(${p.T}) ≈ <span class="mono">${L.u[0].toFixed(10)}</span>（RK4，n=${L.n}）<br>
     精確值 <span class="mono">${tr[0].toFixed(10)}</span>，最大誤差 <span class="mono">${sci(L.err)}</span>；

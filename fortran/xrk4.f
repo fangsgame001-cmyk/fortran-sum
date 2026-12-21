@@ -1,10 +1,10 @@
-C  第二題：以 Numerical Recipes 的 rk4 / rkdumb 求解二、三、四階 ODE 並驗算
-C  需連結 NR 的 rk4.f、rkdumb.f，以及 problems.f (精確解與強迫項)
+C  第二題：以 rk4 / rkdumb 求解二、三、四階 ODE 並驗算
+C  需連結 rk4.f、rkdumb.f、problems.f (精確解與強迫項)
       PROGRAM xrk4
       INTEGER NMAX,NSTPMX
       PARAMETER (NMAX=50,NSTPMX=200)
       INTEGER ip,m,nb,n,kk,i,jp,nord(4),nbase(4)
-      REAL tend(4),T,h,u0(4),ex(4),vk(4),dv(4),tmp(4)
+      REAL tend(4),T,h,u0(4),ex(4),tmp(4)
       REAL k1(4),k2(4),k3(4),k4(4),u1(4),un(4,0:5),e(0:5)
       REAL xx(NSTPMX),y(NMAX,NSTPMX),err,rich,ord,res,fa(4),fb(4)
       CHARACTER*30 nm(4)
@@ -42,8 +42,6 @@ C ---- (A) 第一步詳解 n=10
         DO 14 i=1,m
           u1(i)=u0(i)+h/6.*(k1(i)+2.*k2(i)+2.*k3(i)+k4(i))
 14      CONTINUE
-        CALL derivs(0.,u0,dv)
-        CALL rk4(u0,dv,m,0.,h,vk,derivs)
         CALL exact(jp,h,ex)
         WRITE(*,'(/,A,F7.4)') '-- first step, h = ',h
         WRITE(*,'(A12,4F16.8)') 'k1',(k1(i),i=1,m)
@@ -52,11 +50,6 @@ C ---- (A) 第一步詳解 n=10
         WRITE(*,'(A12,4F16.8)') 'k4',(k4(i),i=1,m)
         WRITE(*,'(A12,4F16.8)') 'u1',(u1(i),i=1,m)
         WRITE(*,'(A12,4F16.8)') 'exact u(h)',(ex(i),i=1,m)
-        err=0.
-        DO 15 i=1,m
-          err=MAX(err,ABS(u1(i)-vk(i)))
-15      CONTINUE
-        WRITE(*,'(A,ES10.2)') 'max|my u1 - NR rk4 u1| = ',err
 C ---- (B) rkdumb 逐步表 n=10
         CALL rkdumb(u0,m,0.,T,10,derivs)
         WRITE(*,*)
@@ -116,7 +109,7 @@ C ---- (D) 答案與殘差
       END
 
       SUBROUTINE integ(m,x1,x2,n,v0,vout)
-C  以 NR 的 rk4 連續推進 n 步
+C  以 rk4 連續推進 n 步
       INTEGER m,n,i,k
       REAL x1,x2,v0(m),vout(m),v(4),dv(4),h,x
       EXTERNAL derivs

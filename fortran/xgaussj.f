@@ -1,10 +1,12 @@
-C  第一題：以 Numerical Recipes 的 gaussj 求 4x4 反矩陣並驗算
-C  需連結 NR 的 gaussj.f
+C  第一題：以 gaussj 求 4x4 反矩陣並驗算
+C  需連結 gaussj.f
       PROGRAM xgaussj
       INTEGER n,np,mp,i,j,k
       PARAMETER (n=4,np=4,mp=1)
       REAL a(np,np),ai(np,np),b(np,mp),p1(np,np),p2(np,np)
       REAL rhs(np),s,r1,r2,r3,r4,d1,d2,det4
+      INTEGER iprint
+      COMMON /gjopt/ iprint
       DATA rhs /1.,2.,3.,4./
       a(1,1)=0.
       a(1,2)=2.
@@ -30,8 +32,10 @@ C  需連結 NR 的 gaussj.f
 11      CONTINUE
         b(i,1)=rhs(i)
 12    CONTINUE
+      iprint=1
+      WRITE(*,'(A)') '=== gaussj pivots ==='
       CALL gaussj(ai,n,np,b,1,mp)
-      WRITE(*,'(A)') '=== inverse (NR gaussj) ==='
+      WRITE(*,'(A)') '=== inverse (gaussj) ==='
       WRITE(*,'(4F16.10)') ((ai(i,j),j=1,n),i=1,n)
       DO 23 i=1,n
         DO 22 j=1,n
