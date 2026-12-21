@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>隆格-庫塔法 · 二三四階常微分方程求解與驗算</title>
-<meta name="claude:search" content="個人網站，完整呈現用經典四階隆格-庫塔法（RK4）求解二階、三階、四階（含非線性）常微分方程的過程與答案：降階、第一步 k1~k4 詳解、逐步結果表、步長滑桿，以及解析解、收斂階數、Richardson 外推、方程殘差與 SciPy DOP853 的驗算。繁體中文數學筆記風格。">
+<title>數值方法作業 · Gauss-Jordan 反矩陣與隆格-庫塔法</title>
+<meta name="claude:search" content="個人網站，兩道數值方法題目：第一題用 Fortran 的 Gauss-Jordan（gaussj）求 4x4 矩陣的反矩陣並驗算；第二題用經典四階隆格-庫塔法（RK4）求解二、三、四階常微分方程，含降階、逐步過程、收斂與多重驗算。繁體中文數學筆記風格。">
 <style>
 :root{--bg:#faf8f4;--card:#fff;--ink:#1d2330;--mute:#5f6878;--line:#e3ded3;--acc:#c2410c;--acc2:#1d4ed8;--ok:#15803d;--okbg:#e7f5ec;--code:#f3efe6}
 @media (prefers-color-scheme:dark){:root{--bg:#14161b;--card:#1c1f26;--ink:#ecebe6;--mute:#9aa1ae;--line:#2d313a;--acc:#fb923c;--acc2:#7aa2ff;--ok:#4ade80;--okbg:#14301f;--code:#242832}}
@@ -34,10 +34,230 @@ p{margin:0 0 12px}
 </style>
 <header class="hero">
   <span class="tag">個人網站 · 數值方法筆記</span>
-  <h1>隆格-庫塔法求解<br><em>二、三、四階</em>常微分方程</h1>
-  <p>四道自行設計的題目（含兩道非線性），每題都有降階、第一步 k₁～k₄ 的算法、逐步結果、收斂實驗與多重驗算。所有數字都在你的瀏覽器中即時計算。</p>
-  <nav class="nav"><a href="#flow">解題流程</a><a href="#lab">題目與過程</a><a href="#answers">答案總表</a><a href="#verify">驗算說明</a><a href="#code">程式碼</a></nav>
+  <h1>數值方法作業：<br><em>Gauss-Jordan</em> 與 <em>隆格-庫塔</em></h1>
+  <p>第一題用 Fortran 的 gaussj 求 4×4 矩陣的反矩陣並驗算；第二題用隆格-庫塔法求解二、三、四階常微分方程。過程與答案都在本頁。</p>
+  <nav class="nav"><a href="#p1">第一題 · gaussj 反矩陣</a><a href="#flow">第二題 · 隆格-庫塔</a><a href="#lab">題目與過程</a><a href="#answers">答案總表</a></nav>
 </header>
+
+<style>
+.big{margin:64px 0 0;padding-top:28px;border-top:3px solid var(--acc)}
+.big span{display:inline-block;background:var(--acc);color:#fff;border-radius:8px;padding:1px 12px;font-size:.9rem;letter-spacing:.1em;margin-bottom:8px}
+.big h2{margin:0;font-size:1.8rem}
+.mat{border-collapse:collapse;display:inline-table;margin:4px 0}
+.mat td{border:none;padding:4px 14px;text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}
+.mat{border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:6px}
+.mats{display:flex;gap:28px;flex-wrap:wrap;align-items:center}
+.mats .op{font-size:1.4rem;color:var(--mute)}
+pre.out{background:var(--code);border-radius:12px;padding:14px 18px;overflow-x:auto;font-size:.82rem;line-height:1.55;margin:0;white-space:pre}
+.src{max-height:520px;overflow:auto}
+</style>
+<section id="p1">
+  <div class="big"><span>第一題</span><h2>Gauss-Jordan（gaussj）求 4×4 反矩陣 · Fortran</h2></div>
+
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>PROBLEM</small>題目</h2>
+  <div class="card">
+    <p>用 Fortran 寫程式，以 Gauss-Jordan 消去法（全主元 <span class="mono">gaussj</span> 副程式）求下列矩陣的反矩陣，並做驗算。</p>
+    <div class="mats">
+      <div><b>A =</b></div>
+      <table class="mat"><tr><td>0</td><td>2</td><td>1</td><td>−1</td></tr><tr><td>3</td><td>1</td><td>2</td><td>0</td></tr><tr><td>1</td><td>−1</td><td>4</td><td>2</td></tr><tr><td>2</td><td>0</td><td>−1</td><td>5</td></tr></table>
+    </div>
+    <p class="meta" style="margin:10px 0 0">特別選 a₁₁ = 0：不挑主元的 Gauss-Jordan 第一步就會除以 0，所以必須做主元選取。</p>
+  </div>
+
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>METHOD</small>演算法</h2>
+  <div class="card">
+    <ol class="vlist">
+      <li>把 A 與單位矩陣 I 並排，對 A 做列運算，目標是把 A 變成 I，同時 I 就變成 A⁻¹。程式用「就地」的寫法：A 的位置直接被改寫成 A⁻¹，不另外開一份。</li>
+      <li><b>全主元</b>：每一步在尚未用過的列與行中，找絕對值最大的元素當主元，降低捨入誤差。</li>
+      <li>把主元所在列換到對角線，整列除以主元，再把其他每一列在該行的元素消成 0。</li>
+      <li>重複 n = 4 次。最後依紀錄的列、行交換順序，反向把行交換還原。</li>
+      <li>同一個副程式也順便處理右端項 b，所以能直接解 A x = b（這裡取 b = [1, 2, 3, 4]ᵀ）當額外驗算。</li>
+    </ol>
+  </div>
+
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>SOURCE</small>Fortran 程式 <span class="mono" style="font-size:.9rem">gaussj.f90</span></h2>
+  <div class="card">
+    <pre class="out src mono">! 第一題：以 Gauss-Jordan 消去法 (gaussj, 全主元) 求 4x4 矩陣的反矩陣並驗算
+program gaussj_inverse
+  implicit none
+  integer, parameter :: dp = kind(1.0d0)
+  integer, parameter :: n = 4
+  real(dp) :: a(n,n), ainv(n,n), b(n,1), rhs(n), x(n)
+  real(dp) :: prod1(n,n), prod2(n,n), id(n,n)
+  integer :: i
+
+  ! 原矩陣 A (a11 = 0，必須靠主元選取才能算)
+  a = reshape([ 0.0_dp, 3.0_dp, 1.0_dp, 2.0_dp, &amp;
+                2.0_dp, 1.0_dp,-1.0_dp, 0.0_dp, &amp;
+                1.0_dp, 2.0_dp, 4.0_dp,-1.0_dp, &amp;
+               -1.0_dp, 0.0_dp, 2.0_dp, 5.0_dp ], [n,n])
+  rhs = [1.0_dp, 2.0_dp, 3.0_dp, 4.0_dp]      ! 另外解 A x = rhs 當額外驗算
+
+  id = 0.0_dp
+  do i = 1, n
+     id(i,i) = 1.0_dp
+  end do
+
+  print &#x27;(a)&#x27;, &#x27;=== 原矩陣 A ===&#x27;
+  call show(a)
+
+  ainv = a                    ! gaussj 會就地改寫，所以先複製
+  b(:,1) = rhs
+  print &#x27;(a)&#x27;, &#x27;=== gaussj 主元選取過程 ===&#x27;
+  call gaussj(ainv, n, b, 1)
+  x = b(:,1)
+
+  print &#x27;(a)&#x27;, &#x27;=== 反矩陣 A^-1 ===&#x27;
+  call show(ainv)
+
+  prod1 = matmul(a, ainv)
+  prod2 = matmul(ainv, a)
+  print &#x27;(a)&#x27;, &#x27;=== 驗算 1：A * A^-1 ===&#x27;
+  call show(prod1)
+  print &#x27;(a)&#x27;, &#x27;=== 驗算 2：A^-1 * A ===&#x27;
+  call show(prod2)
+  print &#x27;(a,es12.4)&#x27;, &#x27;max|A*Ainv - I| = &#x27;, maxval(abs(prod1 - id))
+  print &#x27;(a,es12.4)&#x27;, &#x27;max|Ainv*A - I| = &#x27;, maxval(abs(prod2 - id))
+  print &#x27;(a,4f12.8)&#x27;, &#x27;解 x (A x = b, b=[1,2,3,4]) = &#x27;, x
+  print &#x27;(a,es12.4)&#x27;, &#x27;max|A x - b|    = &#x27;, maxval(abs(matmul(a, x) - rhs))
+  print &#x27;(a,f14.8)&#x27;,  &#x27;det(A) (獨立算法) = &#x27;, det4(a)
+  print &#x27;(a,f14.8)&#x27;,  &#x27;det(A)*det(Ainv) = &#x27;, det4(a)*det4(ainv)
+
+contains
+
+  subroutine show(m)
+    real(dp), intent(in) :: m(:,:)
+    integer :: r
+    do r = 1, size(m,1)
+       print &#x27;(4f16.10)&#x27;, m(r,:)
+    end do
+  end subroutine show
+
+  ! 獨立的行列式算法：部分主元高斯消去
+  function det4(m) result(d)
+    real(dp), intent(in) :: m(n,n)
+    real(dp) :: d, w(n,n), f, tmp(n)
+    integer :: k, r, p
+    w = m
+    d = 1.0_dp
+    do k = 1, n
+       p = k - 1 + maxloc(abs(w(k:n,k)), 1)
+       if (p /= k) then
+          tmp = w(k,:); w(k,:) = w(p,:); w(p,:) = tmp
+          d = -d
+       end if
+       d = d * w(k,k)
+       do r = k+1, n
+          f = w(r,k) / w(k,k)
+          w(r,:) = w(r,:) - f * w(k,:)
+       end do
+    end do
+  end function det4
+
+  ! Gauss-Jordan 消去法（全主元），a 就地變成反矩陣，b 就地變成解
+  subroutine gaussj(a, n, b, m)
+    integer, intent(in) :: n, m
+    real(dp), intent(inout) :: a(n,n), b(n,m)
+    integer :: ipiv(n), indxr(n), indxc(n)
+    integer :: i, j, k, l, ll, irow, icol
+    real(dp) :: big, dum, pivinv, tmp(n)
+
+    ipiv = 0
+    irow = 1; icol = 1
+    do i = 1, n
+       big = 0.0_dp
+       do j = 1, n                          ! 在尚未用過的行列中找絕對值最大者
+          if (ipiv(j) /= 1) then
+             do k = 1, n
+                if (ipiv(k) == 0) then
+                   if (abs(a(j,k)) &gt;= big) then
+                      big = abs(a(j,k)); irow = j; icol = k
+                   end if
+                end if
+             end do
+          end if
+       end do
+       ipiv(icol) = ipiv(icol) + 1
+       if (irow /= icol) then               ! 換列，使主元落在對角線
+          tmp = a(irow,:); a(irow,:) = a(icol,:); a(icol,:) = tmp
+          do l = 1, m
+             dum = b(irow,l); b(irow,l) = b(icol,l); b(icol,l) = dum
+          end do
+       end if
+       indxr(i) = irow; indxc(i) = icol
+       print &#x27;(a,i1,a,i1,a,i1,a,f12.8)&#x27;, &#x27;步驟 &#x27;, i, &#x27;: 主元位置 (列 &#x27;, irow, &#x27;, 行 &#x27;, icol, &#x27;), 主元值 = &#x27;, a(icol,icol)
+       if (a(icol,icol) == 0.0_dp) stop &#x27;gaussj: 奇異矩陣&#x27;
+       pivinv = 1.0_dp / a(icol,icol)
+       a(icol,icol) = 1.0_dp
+       a(icol,:) = a(icol,:) * pivinv        ! 主元列除以主元
+       b(icol,:) = b(icol,:) * pivinv
+       do ll = 1, n                          ! 其餘各列消去該行
+          if (ll /= icol) then
+             dum = a(ll,icol)
+             a(ll,icol) = 0.0_dp
+             a(ll,:) = a(ll,:) - a(icol,:) * dum
+             b(ll,:) = b(ll,:) - b(icol,:) * dum
+          end if
+       end do
+    end do
+    do l = n, 1, -1                          ! 還原因換列造成的行交換
+       if (indxr(l) /= indxc(l)) then
+          do k = 1, n
+             dum = a(k,indxr(l)); a(k,indxr(l)) = a(k,indxc(l)); a(k,indxc(l)) = dum
+          end do
+       end if
+    end do
+  end subroutine gaussj
+
+end program gaussj_inverse
+</pre>
+    <p class="meta" style="margin:10px 0 0">編譯與執行：<span class="mono">gfortran -Wall -O2 gaussj.f90 -o gaussj &amp;&amp; ./gaussj</span>（我用 GNU Fortran 13.3 編譯，無警告後執行）。</p>
+  </div>
+
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>RESULT</small>執行結果與答案</h2>
+  <div class="card">
+    <h4 style="color:var(--acc);margin-bottom:6px">主元選取過程</h4>
+    <div class="tw"><table>
+      <tr><th>步驟</th><th>主元位置（列, 行）</th><th>主元值</th></tr>
+      <tr><td>1</td><td>(4, 4)</td><td>5.00000000</td></tr>
+      <tr><td>2</td><td>(3, 3)</td><td>4.40000000</td></tr>
+      <tr><td>3</td><td>(2, 1)</td><td>2.90909091</td></tr>
+      <tr><td>4</td><td>(2, 2)</td><td>2.00000000</td></tr>
+    </table></div>
+
+    <h4 style="color:var(--acc);margin:20px 0 6px">答案：反矩陣 A⁻¹</h4>
+    <div class="mats">
+      <b>A⁻¹ =</b>
+      <table class="mat" id="ainv"></table>
+      <span class="meta">（程式輸出，取 10 位小數）</span>
+    </div>
+    <p class="meta" style="margin:8px 0 0">精確值（分數）：</p>
+    <div class="mats">
+      <table class="mat"><tr><td>−1/4</td><td>3/8</td><td>−1/8</td><td>0</td></tr><tr><td>1/2</td><td>−1/16</td><td>−1/16</td><td>1/8</td></tr><tr><td>1/8</td><td>−1/32</td><td>7/32</td><td>−1/16</td></tr><tr><td>1/8</td><td>−5/32</td><td>3/32</td><td>3/16</td></tr></table>
+    </div>
+
+    <h4 style="color:var(--acc);margin:20px 0 6px">驗算</h4>
+    <div class="tw"><table>
+      <tr><th style="text-align:left">項目</th><th>結果</th><th>判定</th></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A·A⁻¹ − I|</td><td>2.2204E−16</td><td>✓ 達機器精度</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A⁻¹·A − I|</td><td>2.2204E−16</td><td>✓</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">解 A x = b：x</td><td>[0.125, 0.6875, 0.46875, 0.84375]</td><td>✓ 等於精確值 [1/8, 11/16, 15/32, 27/32]</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">max|A x − b|</td><td>2.2204E−16</td><td>✓</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">det(A)（另一種算法）</td><td>−128.00000000</td><td>✓ 非零，可逆</td></tr>
+      <tr><td style="text-align:left;font-family:inherit">det(A)·det(A⁻¹)</td><td>1.00000000</td><td>✓</td></tr>
+    </table></div>
+
+    <h4 style="color:var(--acc);margin:20px 0 6px">網頁即時交叉驗證</h4>
+    <div class="badges" id="gjbadges"></div>
+    <p class="meta" style="margin:10px 0 0">程式實際輸出的 A·A⁻¹（取 10 位小數）：</p>
+    <pre class="out mono">    1.0000000000   -0.0000000000   -0.0000000000    0.0000000000
+   -0.0000000000    1.0000000000    0.0000000000    0.0000000000
+   -0.0000000000    0.0000000000    1.0000000000    0.0000000000
+    0.0000000000    0.0000000000    0.0000000000    1.0000000000</pre>
+  </div>
+</section>
+
+<div class="big"><span>第二題</span><h2>隆格-庫塔法求解二、三、四階常微分方程</h2></div>
 
 <style>
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -180,7 +400,7 @@ F = lambda t,u: np.array([u[1], u[2], u[3], f(t) - u[0]*u[2] - u[0]])</pre>
 </section>
 
 <footer style="margin-top:56px;color:var(--mute);font-size:.85rem;border-top:1px solid var(--line);padding-top:16px">
-  RK4 的所有數字都在你的瀏覽器中即時計算；只有 DOP853 參考值是預先算好的。
+  第二題的 RK4 數字都在瀏覽器中即時計算（DOP853 參考值預先算好）；第一題的 Fortran 輸出是我實際編譯執行的結果。
 </footer>
 </main>
 
@@ -356,6 +576,29 @@ function select(id){
   P.forEach(p=>{const n=p.base*16,u=rk4(p.F,0,p.u0,p.T,n),tr=p.ex(p.T);
     h+=`<tr><td style="text-align:left;font-family:inherit">${p.tab}</td><td>${p.T}</td><td>${n}</td><td>${u[0].toFixed(10)}</td><td>${tr[0].toFixed(10)}</td><td>${p.dop[0].toFixed(10)}</td><td>${sci(maxAbsDiff(u,tr))}</td></tr>`;});
   $('sum').innerHTML=h;
+})();
+
+// ---------- 第一題：交叉驗證 ----------
+(function(){
+  const A=[[0,2,1,-1],[3,1,2,0],[1,-1,4,2],[2,0,-1,5]];
+  const F=[[-0.25,0.375,-0.125,0],[0.5,-0.0625,-0.0625,0.125],[0.125,-0.03125,0.21875,-0.0625],[0.125,-0.15625,0.09375,0.1875]];
+  const FT=[[-0.2500000000,0.3750000000,-0.1250000000,0],[0.5000000000,-0.0625000000,-0.0625000000,0.1250000000],[0.1250000000,-0.0312500000,0.2187500000,-0.0625000000],[0.1250000000,-0.1562500000,0.0937500000,0.1875000000]];
+  const tb=document.getElementById('ainv');
+  tb.innerHTML=FT.map(r=>'<tr>'+r.map(v=>`<td>${v.toFixed(10)}</td>`).join('')+'</tr>').join('');
+  // 瀏覽器端獨立的 Gauss-Jordan（部分主元）
+  const n=4,M=A.map((r,i)=>r.concat(r.map((_,j)=>i===j?1:0)));
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    [M[c],M[p]]=[M[p],M[c]];const d=M[c][c];M[c]=M[c].map(v=>v/d);
+    for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];M[r]=M[r].map((v,j)=>v-f*M[c][j]);}}
+  const J=M.map(r=>r.slice(n));
+  let dJ=0,dE=0,res=0;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){dJ=Math.max(dJ,Math.abs(J[i][j]-FT[i][j]));dE=Math.max(dE,Math.abs(F[i][j]-FT[i][j]));}
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){let s=0;for(let k=0;k<n;k++)s+=A[i][k]*J[k][j];res=Math.max(res,Math.abs(s-(i===j?1:0)));}
+  const e=v=>v.toExponential(2);
+  const B=[[dE<1e-9,`Fortran 輸出與精確分數最大差 ${e(dE)}（輸出只取 10 位小數）`],
+           [dJ<1e-9,`與瀏覽器端獨立算的 Gauss-Jordan 最大差 ${e(dJ)}`],
+           [res<1e-12,`瀏覽器端 A·A⁻¹ − I 最大值 ${e(res)}`]];
+  document.getElementById('gjbadges').innerHTML=B.map(b=>`<span class="badge ${b[0]?'':'bad'}">${b[0]?'✓':'✗'} ${b[1]}</span>`).join('');
 })();
 const tabs=$('tabs');
 P.forEach(p=>{const b=document.createElement('button');b.className='tab';b.dataset.id=p.id;b.setAttribute('role','tab');b.textContent=p.tab;b.onclick=()=>select(p.id);tabs.appendChild(b);});
