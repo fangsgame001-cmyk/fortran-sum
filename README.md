@@ -4,6 +4,8 @@
 
 - `sum.f90`：Fortran 程式，計算 1 加到 N（含逐行註解）
 - `fortran/`：第一題 `xgaussj.f` + `gaussj.f`（Gauss-Jordan 求 4x4 反矩陣）、第二題 `xrk4.f` + `rk4.f` + `rkdumb.f` + `problems.f`（隆格-庫塔法求解二、三、四階 ODE）
+- `fortran/demo_gaussj/`：`main.f90` + `gaussj.f`，列出 Solution x 與 Inverse of A（`gfortran -std=legacy main.f90 gaussj.f -o gauss`）
+- `fortran/demo_rk4/`：單一檔 `rk4.f`，列出 x、rk4、exact、error 對照表（`gfortran *.f -o rk4`）
 - `index.html`：個人網站（GitHub Pages）：第一題 gaussj 反矩陣、第二題隆格-庫塔法求解二、三、四階常微分方程與驗算
 - `grader.html`：任務達成評分系統
 

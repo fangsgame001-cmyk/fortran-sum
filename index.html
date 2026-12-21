@@ -36,7 +36,7 @@ p{margin:0 0 12px}
   <span class="tag">個人網站 · 數值方法筆記</span>
   <h1>數值方法作業：<br><em>Gauss-Jordan</em> 與 <em>隆格-庫塔</em></h1>
   <p>第一題用 Fortran 77 的 gaussj 求 4×4 矩陣的反矩陣並驗算；第二題用 rk4 / rkdumb 求解二、三、四階常微分方程。過程與答案都在本頁。</p>
-  <nav class="nav"><a href="#p1">第一題 · gaussj 反矩陣</a><a href="#flow">第二題 · 隆格-庫塔</a><a href="#lab">題目與過程</a><a href="#answers">答案總表</a></nav>
+  <nav class="nav"><a href="#p1">第一題 · gaussj 反矩陣</a><a href="#flow">第二題 · 隆格-庫塔</a><a href="#lab">題目與過程</a><a href="#demo2">終端機示範</a><a href="#answers">答案總表</a></nav>
 </header>
 
 <style>
@@ -325,6 +325,57 @@ step 4: pivot at (row 2, col 2) value =   2.00000000</pre>
   </div>
 </section>
 
+<style>
+.term{background:#14161b;color:#e8e6df;border-radius:12px;padding:14px 18px;overflow-x:auto;font-size:.85rem;line-height:1.5;margin:0;white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace}
+.term .p{color:#7ee787}
+</style>
+<h2 style="font-size:1.25rem;margin-top:28px"><small>TERMINAL</small>終端機示範：main.f90 + gaussj.f</h2>
+  <div class="card">
+    <p>另一種寫法：主程式用 <span class="mono">main.f90</span>（自由格式），副程式放在 <span class="mono">gaussj.f</span>（和上面是同一個檔案），兩個檔案一起編譯。矩陣與右端項都是本題的資料，使用預設的單精度 REAL，用 <span class="mono">print *</span> 直接列出 <b>Solution x</b> 與 <b>Inverse of A</b>。</p>
+    <details open><summary class="mono">main.f90</summary><pre class="out src mono">! 第一題示範：用 gaussj 解 A x = b 並求 A 的反矩陣（單精度 REAL）
+program main
+  implicit none
+  integer, parameter :: n = 4
+  real :: a(n,n), ainv(n,n), b(n,1), rhs(n)
+  integer :: i, iprint
+  common /gjopt/ iprint
+
+  iprint = 0                      ! 不印主元選取過程
+  a(1,:) = [ 0.0,  2.0,  1.0, -1.0 ]
+  a(2,:) = [ 3.0,  1.0,  2.0,  0.0 ]
+  a(3,:) = [ 1.0, -1.0,  4.0,  2.0 ]
+  a(4,:) = [ 2.0,  0.0, -1.0,  5.0 ]
+  rhs    = [ 1.0, 2.0, 3.0, 4.0 ]
+
+  ainv = a
+  b(:,1) = rhs
+  call gaussj(ainv, n, n, b, 1, 1)   ! ainv 變成反矩陣，b 變成解 x
+
+  print *, &#x27;Solution x:&#x27;
+  do i = 1, n
+     print *, b(i,1)
+  end do
+  print *, &#x27;Inverse of A:&#x27;
+  do i = 1, n
+     print *, ainv(i,:)
+  end do
+end program main
+</pre></details>
+    <div class="term" style="margin-top:12px"><span class="p">$</span> gfortran -std=legacy main.f90 gaussj.f -o gauss
+<span class="p">$</span> ./gauss
+ Solution x:
+  0.125000000    
+  0.687500000    
+  0.468750000    
+  0.843750000    
+ Inverse of A:
+ -0.250000000      0.375000000     -0.124999985       0.00000000    
+  0.500000000      -6.25000000E-02  -6.24999963E-02  0.125000000    
+  0.124999993      -3.12499981E-02  0.218749985      -6.25000000E-02
+  0.125000000     -0.156250000       9.37499851E-02  0.187500000</div>
+    <p class="meta" style="margin:10px 0 0">精確答案：x = [0.125, 0.6875, 0.46875, 0.84375]，A⁻¹ 的第一列 = [−0.25, 0.375, −0.125, 0]。畫面上像 −0.124999985 這樣的數字，是單精度 REAL（約 7 位有效數字）的捨入誤差，不是演算法錯誤。</p>
+  </div>
+
 <div class="big"><span>第二題</span><h2>隆格-庫塔法求解二、三、四階常微分方程</h2></div>
 
 <style>
@@ -430,6 +481,203 @@ th{font-family:inherit;color:var(--mute);font-weight:600;font-size:.8rem}
 .vlist{padding-left:20px;margin:0}
 .vlist li{margin-bottom:8px}
 </style>
+<section id="demo2">
+  <h2><small>TERMINAL</small>終端機示範：rk4.f 對照表</h2>
+  <div class="card">
+    <p>單一個 <span class="mono">rk4.f</span> 檔，包含主程式、<span class="mono">derivs</span>、<span class="mono">rk4</span> 以及四道題的精確解。對每道題積分 10 步，列出 <b>x、rk4（RK4 的 y）、exact（精確 y）、error（兩者差的絕對值）</b>。同樣使用預設的單精度 REAL。</p>
+    <details><summary class="mono">rk4.f（原始碼）</summary><pre class="out src mono">C  第二題示範：x, rk4, exact, error 對照表（單精度 REAL）
+C  四道題各積分 10 步，列出 y 的 RK4 值、精確值與誤差
+      PROGRAM rk4tab
+      INTEGER ip,m,k,nstep,nord(4),jp
+      REAL tend(4),h,x,y(4),dydx(4),ex(4)
+      COMMON /prob/ jp
+      EXTERNAL derivs
+      DATA nord /2,3,4,4/, tend /3.,3.,4.,3./
+      nstep=10
+      DO 30 ip=1,4
+        jp=ip
+        m=nord(ip)
+        h=tend(ip)/nstep
+        CALL exact(jp,0.,y)
+        WRITE(*,&#x27;(/,A,I1,A,I1,A)&#x27;) &#x27;Problem &#x27;,ip,&#x27;  (order &#x27;,m,&#x27;)&#x27;
+        WRITE(*,&#x27;(A8,3A12)&#x27;) &#x27;x&#x27;,&#x27;rk4&#x27;,&#x27;exact&#x27;,&#x27;error&#x27;
+        DO 20 k=0,nstep
+          x=k*h
+          CALL exact(jp,x,ex)
+          WRITE(*,&#x27;(F8.3,2F12.6,E12.3)&#x27;) x,y(1),ex(1),ABS(y(1)-ex(1))
+          CALL derivs(x,y,dydx)
+          CALL rk4(y,dydx,m,x,h,y,derivs)
+20      CONTINUE
+30    CONTINUE
+      END
+
+      SUBROUTINE derivs(x,y,dydx)
+      REAL x,y(*),dydx(*),f,forc
+      INTEGER jp
+      COMMON /prob/ jp
+      f=forc(jp,x)
+      IF (jp.eq.1) THEN
+        dydx(1)=y(2)
+        dydx(2)=f-y(2)-4.*y(1)
+      ELSEIF (jp.eq.2) THEN
+        dydx(1)=y(2)
+        dydx(2)=y(3)
+        dydx(3)=f-y(1)*y(2)-2.*y(3)-y(1)
+      ELSEIF (jp.eq.3) THEN
+        dydx(1)=y(2)
+        dydx(2)=y(3)
+        dydx(3)=y(4)
+        dydx(4)=-4.*y(4)-6.*y(3)-4.*y(2)-y(1)
+      ELSE
+        dydx(1)=y(2)
+        dydx(2)=y(3)
+        dydx(3)=y(4)
+        dydx(4)=f-y(1)*y(3)-y(1)
+      ENDIF
+      RETURN
+      END
+
+      SUBROUTINE rk4(y,dydx,n,x,h,yout,derivs)
+C  經典四階 Runge-Kutta：由 (x,y) 前進一步 h，結果放在 yout。
+C  dydx 是 x 處已算好的導數 (即 k1)。yout 可以和 y 是同一個陣列。
+      INTEGER n,i
+      REAL y(n),dydx(n),yout(n),x,h,hh
+      REAL yt(50),k2(50),k3(50),k4(50)
+      EXTERNAL derivs
+      hh=0.5*h
+      DO 10 i=1,n
+        yt(i)=y(i)+hh*dydx(i)
+10    CONTINUE
+      CALL derivs(x+hh,yt,k2)
+      DO 20 i=1,n
+        yt(i)=y(i)+hh*k2(i)
+20    CONTINUE
+      CALL derivs(x+hh,yt,k3)
+      DO 30 i=1,n
+        yt(i)=y(i)+h*k3(i)
+30    CONTINUE
+      CALL derivs(x+h,yt,k4)
+      DO 40 i=1,n
+        yout(i)=y(i)+h/6.*(dydx(i)+2.*k2(i)+2.*k3(i)+k4(i))
+40    CONTINUE
+      RETURN
+      END
+
+C  由 sympy 產生：各題精確解的各階導數 exact() 與強迫項 forc()  (題 1~4)
+      SUBROUTINE exact(ip,x,ex)
+      INTEGER ip
+      REAL x,ex(4)
+      IF (ip.eq.1) THEN
+      ex(1) = x*exp(-x) + sin(2.0d0*x)
+      ex(2) = -x*exp(-x) + 2*cos(2.0d0*x) + exp(-x)
+      ENDIF
+      IF (ip.eq.2) THEN
+      ex(1) = x + exp(-x)*cos(x)
+      ex(2) = 1 - exp(-x)*sin(x) - exp(-x)*cos(x)
+      ex(3) = 2*exp(-x)*sin(x)
+      ENDIF
+      IF (ip.eq.3) THEN
+      ex(1) = ((1.0d0/2.0d0)*x**3 - x**2 + 2*x + 1)*exp(-x)
+      ex(2) = ((3.0d0/2.0d0)*x**2 - 2*x + 2)*exp(-x) - ((1.0d0/2.0d0)*x
+     @ **3 - x**2 + 2*x + 1)*exp(-x)
+      ex(3) = ((1.0d0/2.0d0)*x**3 - 4*x**2 + 9*x - 5)*exp(-x)
+      ex(4) = (-1.0d0/2.0d0*x**3 + (11.0d0/2.0d0)*x**2 - 17*x + 14)*exp(
+     @ -x)
+      ENDIF
+      IF (ip.eq.4) THEN
+      ex(1) = 1 + exp(-x)*sin(2.0d0*x)
+      ex(2) = -exp(-x)*sin(2.0d0*x) + 2*exp(-x)*cos(2.0d0*x)
+      ex(3) = -(3*sin(2.0d0*x) + 4*cos(2.0d0*x))*exp(-x)
+      ex(4) = (11*sin(2.0d0*x) - 2*cos(2.0d0*x))*exp(-x)
+      ENDIF
+      RETURN
+      END
+
+      REAL FUNCTION forc(ip,x)
+      INTEGER ip
+      REAL x
+      forc=0.
+      IF (ip.eq.1) THEN
+      forc = (4*x + 2*exp(x)*cos(2.0d0*x) - 1)*exp(-x)
+      ENDIF
+      IF (ip.eq.2) THEN
+      forc = (x*exp(2.0d0*x) - (x*exp(x) + cos(x))*(-exp(x) + sqrt(2.0d0
+     @ )*sin(x + 0.78539816339744831d0)) + (2*sin(x) + 3*cos(x))*exp(x))
+     @ *exp(-2.0d0*x)
+      ENDIF
+      IF (ip.eq.3) THEN
+      forc = 0
+      ENDIF
+      IF (ip.eq.4) THEN
+      forc = (-(exp(x) + sin(2.0d0*x))*(3*sin(2.0d0*x) + 4*cos(2.0d0*x
+     @ )) + 6*(-sin(2.0d0*x) + 4*cos(2.0d0*x))*exp(x) + exp(2.0d0*x))*
+     @ exp(-2.0d0*x)
+      ENDIF
+      RETURN
+      END
+</pre></details>
+    <div class="term" style="margin-top:12px"><span class="p">$</span> gfortran *.f -o rk4
+<span class="p">$</span> ./rk4
+
+Problem 1  (order 2)
+       x         rk4       exact       error
+   0.000    0.000000    0.000000   0.000E+00
+   0.300    0.786792    0.786888   0.957E-04
+   0.600    1.261671    1.261326   0.345E-03
+   0.900    1.341004    1.339760   0.124E-02
+   1.200    1.039087    1.036896   0.219E-02
+   1.500    0.478469    0.475815   0.265E-02
+   1.800   -0.142741   -0.144983   0.224E-02
+   2.100   -0.613502   -0.614417   0.916E-03
+   2.400   -0.779399   -0.778442   0.957E-03
+   2.700   -0.594036   -0.591310   0.273E-02
+   3.000   -0.133765   -0.130054   0.371E-02
+
+Problem 2  (order 3)
+       x         rk4       exact       error
+   0.000    1.000000    1.000000   0.000E+00
+   0.300    1.007607    1.007731   0.124E-03
+   0.600    1.052794    1.052954   0.160E-03
+   0.900    1.152576    1.152728   0.152E-03
+   1.200    1.309013    1.309140   0.127E-03
+   1.500    1.515681    1.515784   0.102E-03
+   1.800    1.762361    1.762444   0.827E-04
+   2.100    2.038110    2.038178   0.682E-04
+   2.400    2.333050    2.333105   0.553E-04
+   2.700    2.639200    2.639241   0.415E-04
+   3.000    2.950686    2.950711   0.257E-04
+
+Problem 3  (order 4)
+       x         rk4       exact       error
+   0.000    1.000000    1.000000   0.000E+00
+   0.400    1.116267    1.120775   0.451E-02
+   0.800    0.991280    0.995713   0.443E-02
+   1.200    0.847467    0.850572   0.311E-02
+   1.600    0.742805    0.744594   0.179E-02
+   2.000    0.675834    0.676676   0.842E-03
+   2.400    0.630397    0.630671   0.274E-03
+   2.800    0.592061    0.592047   0.138E-04
+   3.200    0.552209    0.552083   0.126E-03
+   3.600    0.507489    0.507347   0.142E-03
+   4.000    0.458007    0.457891   0.116E-03
+
+Problem 4  (order 4)
+       x         rk4       exact       error
+   0.000    1.000000    1.000000   0.000E+00
+   0.300    1.419100    1.418297   0.803E-03
+   0.600    1.513320    1.511514   0.181E-02
+   0.900    1.398550    1.395937   0.261E-02
+   1.200    1.206431    1.203446   0.299E-02
+   1.500    1.034406    1.031488   0.292E-02
+   1.800    0.929378    0.926852   0.253E-02
+   2.100    0.895189    0.893270   0.192E-02
+   2.400    0.910766    0.909630   0.114E-02
+   2.700    0.948228    0.948066   0.162E-03
+   3.000    0.985042    0.986089   0.105E-02</div>
+    <p class="meta" style="margin:10px 0 0">資料夾裡只放這一個 .f 檔時，可以用 <span class="mono">gfortran *.f -o rk4</span> 編譯。這裡每步 h = T/10 取得較大，所以誤差主要是 RK4 的截斷誤差（約 1e-4～1e-2）；上面「步長減半」的實驗把 h 縮小後，誤差就降到 1e-8～1e-10。</p>
+  </div>
+</section>
+
 <section id="answers">
   <h2><small>ANSWERS</small>答案總表</h2>
   <div class="card"><div class="tw"><table id="sum"></table></div>
