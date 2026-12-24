@@ -384,6 +384,31 @@ end program main
     <p class="meta" style="margin:10px 0 0">精確答案：x = [0.125, 0.6875, 0.46875, 0.84375]，A⁻¹ 的第一列 = [−0.25, 0.375, −0.125, 0]。畫面上像 −0.124999985 這樣的數字，是單精度 REAL（約 7 位有效數字）的捨入誤差，不是演算法錯誤。</p>
   </div>
 
+<style>
+.flow{list-style:none;margin:0;padding:0;max-width:760px;margin-inline:auto}
+.flow li{position:relative;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc2);border-radius:12px;padding:12px 16px 12px 52px;margin:0 0 26px}
+.flow li::before{counter-increment:fs;content:counter(fs);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--acc2);color:#fff;text-align:center;line-height:26px;font-weight:700;font-size:.85rem}
+.flow li::after{content:"▼";position:absolute;left:50%;bottom:-23px;transform:translateX(-50%);color:var(--mute);font-size:.9rem}
+.flow li:last-child::after{content:none}
+.flow{counter-reset:fs}
+.flow b.t{display:block;font-size:.98rem}
+.flow p{margin:4px 0 0;font-size:.9rem;color:var(--mute);line-height:1.6}
+.flow .res{margin-top:8px;font-size:.9rem;background:var(--okbg);color:var(--ok);border-radius:8px;padding:6px 10px;line-height:1.6}
+.flow li.bad{border-left-color:#dc2626}
+.flow li.bad::before{background:#dc2626}
+.flow li.bad .res{background:#fde8e8;color:#b91c1c}
+.flow li.fix{border-left-color:var(--acc)}
+.flow li.fix::before{background:var(--acc)}
+.flow .tagx{display:inline-block;font-size:.72rem;border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:1px;color:#fff;background:#dc2626}
+.flow li.fix .tagx{background:var(--acc)}
+.flowcap{text-align:center;color:var(--mute);font-size:.85rem;margin:6px 0 0}
+</style>
+  <h2 style="font-size:1.25rem;margin-top:28px"><small>FLOW</small>解題流程圖</h2>
+  <div class="card">
+    <p>第一題從出題到發布的實際過程，包含中途遇到的編譯警告與修正（紅色＝問題，橘色＝修正）。</p>
+    <figure style="margin:0" aria-label="第一題解題流程圖"><ol class="flow"><li class=""><b class="t">出題：選一個需要換列的 4×4 矩陣</b><p>取 A = [[0,2,1,−1],[3,1,2,0],[1,−1,4,2],[2,0,−1,5]]，故意讓 a₁₁ = 0，另設 b = [1,2,3,4]ᵀ。先用 sympy 算出標準答案，之後所有驗算都以它為準。</p><div class="res">det(A) = −128；A⁻¹ 全是分數（−1/4、3/8、−1/8、0 …）；x = [1/8, 11/16, 15/32, 27/32]</div></li><li class=""><b class="t">寫第一版程式 gaussj.f90</b><p>全主元 Gauss-Jordan：每步在尚未用過的列、行中選絕對值最大者當主元，換列、除以主元、消去其餘列，最後還原行交換；每步印出主元位置。</p></li><li class="bad"><b class="t">用 gfortran -Wall 編譯<span class="tagx">警告</span></b><p></p><div class="res">編譯器警告：變數 j 宣告了卻沒用到（Unused variable 'j'）</div></li><li class="fix"><b class="t">修正後重新編譯<span class="tagx">已修正</span></b><p>刪掉多餘的變數 j。</p><div class="res">重編後沒有任何警告</div></li><li class=""><b class="t">執行並觀察主元</b><p></p><div class="res">主元依序是 (4,4)=5、(3,3)=4.4、(2,1)=2.909、(2,2)=2；第 3 步發生換列，最後依序還原行交換</div></li><li class=""><b class="t">三項驗算</b><p>① A·A⁻¹ 與 A⁻¹·A 對單位矩陣的偏差　② 把 x 代回 A x = b　③ 改用「部分主元高斯消去」另算行列式。</p><div class="res">兩個偏差都是 2.22×10⁻¹⁶；x 與分數答案一致；det(A) = −128、det(A)·det(A⁻¹) = 1</div></li><li class=""><b class="t">在網頁上用瀏覽器獨立重算</b><p>用 JavaScript 另寫一份 Gauss-Jordan，把結果與 Fortran 輸出相比。</p><div class="res">最大差 4.2×10⁻¹⁷</div></li><li class=""><b class="t">改寫成 Fortran 77：gaussj.f + xgaussj.f</b><p>介面改為 gaussj(a,n,np,b,m,mp)，用編號 DO 迴圈，用 -fdefault-real-8 編成雙精度。</p><div class="res">主元順序與殘差（2.2×10⁻¹⁶）和第一版完全相同</div></li><li class=""><b class="t">單精度示範：main.f90 + gaussj.f</b><p>不加雙精度選項，用預設 REAL 再跑一次。</p><div class="res">殘差升到約 6×10⁻⁸；像 −0.124999985 這種數字是 7 位有效數字的捨入，不是錯誤</div></li><li class=""><b class="t">整理成網頁與 GitHub</b><p>把原始碼、輸出、驗算表與終端機示範放進本站。</p></li></ol><figcaption class="flowcap">圖：第一題 gaussj 求反矩陣的解題流程</figcaption></figure>
+  </div>
+
   <h2 style="font-size:1.25rem;margin-top:28px"><small>Q&amp;A</small>與 AI 的問答過程</h2>
   <div class="card">
     <p>把 <span class="mono">gaussj.f</span> 上傳給 AI，請它寫 Fortran 程式用 gaussj 求 4×4 矩陣的反矩陣並驗算。AI 寫出 <span class="mono">main.f90</span>、實際編譯執行，並回覆程式做了什麼與執行結果。</p>
@@ -690,6 +715,11 @@ Problem 4  (order 4)
    2.700    0.948228    0.948066   0.162E-03
    3.000    0.985042    0.986089   0.105E-02</div>
     <p class="meta" style="margin:10px 0 0">資料夾裡只放這一個 .f 檔時，可以用 <span class="mono">gfortran *.f -o rk4</span> 編譯。這裡每步 h = T/10 取得較大，所以誤差主要是 RK4 的截斷誤差（約 1e-4～1e-2）；上面「步長減半」的實驗把 h 縮小後，誤差就降到 1e-8～1e-10。</p>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <h4 style="color:var(--acc);margin-bottom:6px">解題流程圖</h4>
+    <p>第二題從出題到發布的實際過程，包含驗算標記的錯誤與 Fortran 編譯錯誤，以及各自的修正（紅色＝問題，橘色＝修正）。</p>
+    <figure style="margin:0" aria-label="第二題解題流程圖"><ol class="flow"><li class=""><b class="t">出題：用反推法保證有標準答案</b><p>先指定精確解，再代入方程式左邊，用 sympy 反算強迫項 f(t) 和初值：二階 y = t·e⁻ᵗ + sin 2t；三階非線性 y = e⁻ᵗcos t + t；四階重根 y = e⁻ᵗ(1+2t−t²+t³/2)；四階非線性 y = 1 + e⁻ᵗsin 2t。</p><div class="res">重根那題代入後 f 化簡為 0，確認它是齊次方程</div></li><li class=""><b class="t">降階成一階系統</b><p>令 u₁=y、u₂=y′、…，每題寫成 u′ = F(t,u)。例如三階：u₃′ = f(t) − u₁u₂ − 2u₃ − u₁。</p></li><li class=""><b class="t">先做網頁版 RK4 與驗算標記</b><p>JavaScript 版 RK4，算步長減半的誤差、收斂階與 Richardson 外推估計。</p></li><li class="bad"><b class="t">Richardson 檢查不合理<span class="tagx">異常</span></b><p></p><div class="res">估計誤差與實際誤差的比值只有 0.06，應該接近 1</div></li><li class="fix"><b class="t">找出原因並修正<span class="tagx">已修正</span></b><p>n 步與 2n 步之差除以 15，估的其實是「2n 步解」的誤差，卻被拿去比 n 步解的誤差；改成比較同一個解。</p><div class="res">比值變成 0.97、1.00、1.05、1.08</div></li><li class="bad"><b class="t">Fortran 77 版第一次編譯<span class="tagx">錯誤</span></b><p>寫 xrk4.f、rk4.f、rkdumb.f，精確解與強迫項由 sympy 產生 problems.f。</p><div class="res">失敗：sympy 輸出的續行縮排破壞了固定格式；另有兩行字串超過第 72 欄（Unterminated character constant）</div></li><li class="fix"><b class="t">修正後重新編譯</b><p>拿掉多餘縮排，把過長的 WRITE 字串縮短。</p><div class="res">編譯成功</div></li><li class=""><b class="t">雙精度執行：步長減半</b><p>n 從 15（第三題 20）倍增到 240（第三題 320），看誤差如何下降。</p><div class="res">收斂階 3.96、4.00、4.06、4.10；最細網格的最大誤差 1.1×10⁻⁸、1.6×10⁻¹⁰、1.1×10⁻¹⁰、5.7×10⁻⁹</div></li><li class=""><b class="t">三重驗算</b><p>對照精確解；對照獨立的 SciPy DOP853（容許誤差 1e-13）；把數值解代回方程式算殘差。</p><div class="res">與 DOP853 的差 1.1×10⁻⁸、1.6×10⁻¹⁰、1.1×10⁻¹⁰、5.7×10⁻⁹，與殘差同量級；網頁版與 Fortran 的 y(T) 差 7.8×10⁻¹²</div></li><li class=""><b class="t">單精度示範：rk4.f 對照表</b><p>用預設 REAL 列出 x、rk4、exact、error，再做 n = 5、10、20、40 的步長減半。</p><div class="res">收斂階落在 3.7～5.5（粗網格時偏大）；第二題 n=40 時誤差降到 2.4×10⁻⁷，已逼近單精度極限</div></li><li class=""><b class="t">整理成網頁與 GitHub</b><p>把原始碼、輸出、驗算與終端機示範放進本站。</p></li></ol><figcaption class="flowcap">圖：第二題隆格-庫塔法求解二、三、四階 ODE 的解題流程</figcaption></figure>
   </div>
   <div class="card" style="margin-top:20px">
     <h4 style="color:var(--acc);margin-bottom:6px">與 AI 的問答過程</h4>
